@@ -37,7 +37,7 @@
   "tools": [
     {
       "name": "create_account",
-      "description": "Creates a chart‑of‑accounts entry in QuickBooks Online. To create a sub‑account (nested under a parent), pass parent_id with the parent account's Id; the new account's AccountType must match the parent's."
+      "description": "Creates a chart‑of‑accounts entry in QuickBooks Online. To create a sub‑account (nested under a parent), pass parent_id with the parent account's Id; the new account's AccountType must match the parent's. Pass acct_num to set the account number."
     },
     {
       "name": "create_attachable",
@@ -509,7 +509,7 @@
     },
     {
       "name": "update_account",
-      "description": "Updates a chart-of-accounts entry in QuickBooks Online. Fetches the current account and merges your changes over it, so fields you omit are kept (QuickBooks does not support sparse account updates). Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
+      "description": "Updates a chart-of-accounts entry in QuickBooks Online. Fetches the current account and merges your changes over it, so fields you omit are kept (QuickBooks does not support sparse account updates). Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields. Set a field to null to clear it, e.g. {\"AcctNum\": null}."
     },
     {
       "name": "update_attachable",
