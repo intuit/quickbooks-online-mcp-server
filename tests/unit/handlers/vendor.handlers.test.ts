@@ -33,6 +33,31 @@ describe('Vendor Handlers', () => {
       expect(result.result).toEqual(mockVendor);
     });
 
+    it('should send currency_ref as CurrencyRef', async () => {
+      let captured: any;
+      mockQuickBooksInstance.createVendor.mockImplementation((payload: any, cb: any) => {
+        captured = payload;
+        cb(null, payload);
+      });
+
+      const result = await createQuickbooksVendor({ DisplayName: 'Acme Corp', CompanyName: 'Acme Corp' }, 'USD');
+
+      expect(result.isError).toBe(false);
+      expect(captured).toEqual({ DisplayName: 'Acme Corp', CompanyName: 'Acme Corp', CurrencyRef: { value: 'USD' } });
+    });
+
+    it('should send no CurrencyRef when currency_ref is absent', async () => {
+      let captured: any;
+      mockQuickBooksInstance.createVendor.mockImplementation((payload: any, cb: any) => {
+        captured = payload;
+        cb(null, payload);
+      });
+
+      await createQuickbooksVendor({ DisplayName: 'Acme Corp' });
+
+      expect(captured.CurrencyRef).toBeUndefined();
+    });
+
     it('should handle API errors', async () => {
       mockQuickBooksInstance.createVendor.mockImplementation((_payload: any, cb: any) =>
         cb(new Error('SAXParseException: Premature end of file'), null)
@@ -93,6 +118,19 @@ describe('Vendor Handlers', () => {
 
       expect(result.isError).toBe(false);
       expect(result.result).toEqual(mockUpdated);
+    });
+
+    it('should send Active false to make a vendor inactive, without other fields', async () => {
+      let captured: any;
+      mockQuickBooksInstance.updateVendor.mockImplementation((payload: any, cb: any) => {
+        captured = payload;
+        cb(null, { ...payload, SyncToken: '1' });
+      });
+
+      const result = await updateQuickbooksVendor({ Id: '56', SyncToken: '0', Active: false });
+
+      expect(result.isError).toBe(false);
+      expect(captured).toEqual({ Id: '56', SyncToken: '0', Active: false });
     });
 
     it('should handle API errors', async () => {

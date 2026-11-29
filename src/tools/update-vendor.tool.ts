@@ -3,12 +3,14 @@ import { ToolDefinition } from "../types/tool-definition.js";
 import { z } from "zod";
 
 const toolName = "update-vendor";
-const toolDescription = "Update a vendor in QuickBooks Online.";
+const toolDescription =
+  "Update a vendor in QuickBooks Online. Only the fields given are changed. " +
+  "Set Active to false to make the vendor inactive (QuickBooks cannot delete vendors), true to reactivate it.";
 const toolSchema = z.object({
   vendor: z.object({
     Id: z.string(),
     SyncToken: z.string(),
-    DisplayName: z.string(),
+    DisplayName: z.string().optional(),
     GivenName: z.string().optional(),
     FamilyName: z.string().optional(),
     CompanyName: z.string().optional(),
@@ -25,6 +27,7 @@ const toolSchema = z.object({
       CountrySubDivisionCode: z.string().optional(),
       PostalCode: z.string().optional(),
     }).optional(),
+    Active: z.boolean().optional().describe("false makes the vendor inactive, true reactivates it"),
   }),
 });
 

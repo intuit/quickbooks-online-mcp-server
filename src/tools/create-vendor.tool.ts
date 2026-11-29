@@ -24,10 +24,11 @@ const toolSchema = z.object({
       PostalCode: z.string().optional(),
     }).optional(),
   }),
+  currency_ref: z.string().optional().describe("Currency code (e.g. USD) for a vendor billed in a currency other than the home currency; cannot be changed after creation"),
 });
 
 const toolHandler = async (args: { [x: string]: any }) => {
-  const response = await createQuickbooksVendor(args.params.vendor);
+  const response = await createQuickbooksVendor(args.params.vendor, args.params.currency_ref);
 
   if (response.isError) {
     return {
