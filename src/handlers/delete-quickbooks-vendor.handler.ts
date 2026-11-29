@@ -1,36 +1,13 @@
-import { QuickbooksClient } from "../clients/quickbooks-client.js";
 import { ToolResponse } from "../types/tool-response.js";
-import { formatError } from "../helpers/format-error.js";
+
+export const VENDOR_DELETE_UNSUPPORTED =
+  "QuickBooks Online cannot delete vendors. Make the vendor inactive instead: " +
+  "call update-vendor with { Id, SyncToken, Active: false }.";
 
 /**
- * Delete a vendor in QuickBooks Online
+ * QuickBooks Online has no delete operation for vendors (and node-quickbooks
+ * has no deleteVendor), so this returns an error pointing to update-vendor.
  */
-export async function deleteQuickbooksVendor(vendor: any): Promise<ToolResponse<any>> {
-  try {
-    const quickbooks = await QuickbooksClient.getInstance();
-
-    return new Promise((resolve) => {
-      quickbooks.deleteVendor(vendor, (err: any, deletedVendor: any) => {
-        if (err) {
-          resolve({
-            result: null,
-            isError: true,
-            error: formatError(err),
-          });
-        } else {
-          resolve({
-            result: deletedVendor,
-            isError: false,
-            error: null,
-          });
-        }
-      });
-    });
-  } catch (error) {
-    return {
-      result: null,
-      isError: true,
-      error: formatError(error),
-    };
-  }
-} 
+export async function deleteQuickbooksVendor(_vendor: any): Promise<ToolResponse<any>> {
+  return { result: null, isError: true, error: VENDOR_DELETE_UNSUPPORTED };
+}
