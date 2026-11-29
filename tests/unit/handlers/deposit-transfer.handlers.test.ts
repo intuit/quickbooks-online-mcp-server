@@ -172,8 +172,129 @@ describe('Deposit and Transfer Handlers', () => {
       // The caller-supplied sync_token wins over the one on the fetched record.
       expect(captured.SyncToken).toBe('4');
       expect(captured.PrivateNote).toBe('note');
-      // No sparse flag — QBO does not honor sparse=true for Deposit.
-      expect(captured.sparse).toBeUndefined();
+      // A real full update: node-quickbooks would otherwise add sparse:true.
+      expect(captured.sparse).toBe(false);
+    });
+
+    describe('line_items', () => {
+      const fetched = () => ({
+        Id: '42',
+        SyncToken: '3',
+        TxnDate: '2026-11-02',
+        CurrencyRef: { value: 'USD', name: 'United States Dollar' },
+        ExchangeRate: 1.39,
+        PrivateNote: 'old note',
+        DepositToAccountRef: { value: '35', name: 'Checking USD' },
+        Line: [
+          {
+            Id: '1',
+            LineNum: 1,
+            Amount: 100,
+            Description: 'first',
+            DetailType: 'DepositLineDetail',
+            DepositLineDetail: {
+              AccountRef: { value: '80', name: 'Sales' },
+              Entity: { Type: 'Customer', EntityRef: { value: '9' } },
+              ClassRef: { value: '7' },
+              TaxCodeRef: { value: '3' },
+            },
+          },
+          {
+            Id: '2',
+            LineNum: 2,
+            Amount: 50,
+            DetailType: 'DepositLineDetail',
+            DepositLineDetail: { AccountRef: { value: '81' } },
+          },
+        ],
+      });
+
+      let captured: any;
+      beforeEach(() => {
+        captured = undefined;
+        mockQuickBooksInstance.getDeposit.mockImplementation((_id: any, cb: any) => cb(null, fetched()));
+        mockQuickBooksInstance.updateDeposit.mockImplementation((payload: any, cb: any) => {
+          captured = payload;
+          cb(null, payload);
+        });
+      });
+
+      it('changes one line\'s account and keeps everything else', async () => {
+        const result = await updateQuickbooksDeposit({
+          id: '42',
+          sync_token: '3',
+          line_items: [{ id: '1', account_ref: '90' }],
+        });
+
+        expect(result.isError).toBe(false);
+        const expected: any = { ...fetched(), sparse: false };
+        expected.Line[0].DepositLineDetail.AccountRef = { value: '90' };
+        expect(captured).toEqual(expected);
+      });
+
+      it('keeps the fetched lines when only private_note is given', async () => {
+        await updateQuickbooksDeposit({ id: '42', sync_token: '3', private_note: 'new note' });
+
+        expect(captured).toEqual({ ...fetched(), PrivateNote: 'new note', sparse: false });
+      });
+
+      it('changes amount, description and tax code on a line', async () => {
+        await updateQuickbooksDeposit({
+          id: '42',
+          sync_token: '3',
+          line_items: [{ id: '2', amount: 75, description: 'second', tax_code_ref: '4' }],
+        });
+
+        expect(captured.Line[0]).toEqual(fetched().Line[0]);
+        expect(captured.Line[1]).toEqual({
+          Id: '2',
+          LineNum: 2,
+          Amount: 75,
+          Description: 'second',
+          DetailType: 'DepositLineDetail',
+          DepositLineDetail: { AccountRef: { value: '81' }, TaxCodeRef: { value: '4' } },
+        });
+      });
+
+      it('adds a line without an id, built like create_deposit', async () => {
+        await updateQuickbooksDeposit({
+          id: '42',
+          sync_token: '3',
+          line_items: [{ amount: 20, account_ref: '82', description: 'fee', tax_code_ref: '3' }],
+        });
+
+        expect(captured.Line).toHaveLength(3);
+        expect(captured.Line.slice(0, 2)).toEqual(fetched().Line);
+        expect(captured.Line[2]).toEqual({
+          Amount: 20,
+          Description: 'fee',
+          DetailType: 'DepositLineDetail',
+          DepositLineDetail: { AccountRef: { value: '82' }, TaxCodeRef: { value: '3' } },
+        });
+      });
+
+      it('rejects an unknown line id without sending an update', async () => {
+        const result = await updateQuickbooksDeposit({
+          id: '42',
+          sync_token: '3',
+          line_items: [{ id: '99', account_ref: '90' }],
+        });
+
+        expect(result.isError).toBe(true);
+        expect(result.error).toContain('no line with id 99');
+        expect(mockQuickBooksInstance.updateDeposit).not.toHaveBeenCalled();
+      });
+
+      it('rejects a new line without an amount without sending an update', async () => {
+        const result = await updateQuickbooksDeposit({
+          id: '42',
+          sync_token: '3',
+          line_items: [{ account_ref: '90' }],
+        });
+
+        expect(result.isError).toBe(true);
+        expect(mockQuickBooksInstance.updateDeposit).not.toHaveBeenCalled();
+      });
     });
 
     it('should update a deposit - authentication error', async () => {
