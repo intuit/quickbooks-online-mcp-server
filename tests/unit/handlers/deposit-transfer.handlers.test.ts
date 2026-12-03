@@ -273,6 +273,44 @@ describe('Deposit and Transfer Handlers', () => {
         });
       });
 
+      it('adds a line with only an amount, leaving account and tax code unset', async () => {
+        await updateQuickbooksDeposit({ id: '42', sync_token: '3', line_items: [{ amount: 5 }] });
+
+        expect(captured.Line[2]).toEqual({
+          Amount: 5,
+          Description: undefined,
+          DetailType: 'DepositLineDetail',
+          DepositLineDetail: { AccountRef: undefined, TaxCodeRef: undefined },
+        });
+      });
+
+      it('changes only a line\'s amount and keeps its DepositLineDetail as fetched', async () => {
+        await updateQuickbooksDeposit({ id: '42', sync_token: '3', line_items: [{ id: '1', amount: 120 }] });
+
+        expect(captured.Line[0]).toEqual({ ...fetched().Line[0], Amount: 120 });
+      });
+
+      it('gives a line with no DepositLineDetail one when its tax code changes', async () => {
+        const noDetail: any = fetched();
+        delete noDetail.Line[1].DepositLineDetail;
+        mockQuickBooksInstance.getDeposit.mockImplementation((_id: any, cb: any) => cb(null, noDetail));
+
+        await updateQuickbooksDeposit({ id: '42', sync_token: '3', line_items: [{ id: '2', tax_code_ref: '4' }] });
+
+        expect(captured.Line[1].DepositLineDetail).toEqual({ TaxCodeRef: { value: '4' } });
+      });
+
+      it('adds a line to a fetched deposit that has no Line array', async () => {
+        const noLines: any = fetched();
+        delete noLines.Line;
+        mockQuickBooksInstance.getDeposit.mockImplementation((_id: any, cb: any) => cb(null, noLines));
+
+        await updateQuickbooksDeposit({ id: '42', sync_token: '3', line_items: [{ amount: 5, account_ref: '82' }] });
+
+        expect(captured.Line).toHaveLength(1);
+        expect(captured.Line[0].Amount).toBe(5);
+      });
+
       it('rejects an unknown line id without sending an update', async () => {
         const result = await updateQuickbooksDeposit({
           id: '42',
