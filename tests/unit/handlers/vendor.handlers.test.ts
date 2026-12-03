@@ -33,6 +33,31 @@ describe('Vendor Handlers', () => {
       expect(result.result).toEqual(mockVendor);
     });
 
+    it('should send currency_ref as CurrencyRef', async () => {
+      let captured: any;
+      mockQuickBooksInstance.createVendor.mockImplementation((payload: any, cb: any) => {
+        captured = payload;
+        cb(null, payload);
+      });
+
+      const result = await createQuickbooksVendor({ DisplayName: 'Acme Corp', CompanyName: 'Acme Corp' }, 'USD');
+
+      expect(result.isError).toBe(false);
+      expect(captured).toEqual({ DisplayName: 'Acme Corp', CompanyName: 'Acme Corp', CurrencyRef: { value: 'USD' } });
+    });
+
+    it('should send no CurrencyRef when currency_ref is absent', async () => {
+      let captured: any;
+      mockQuickBooksInstance.createVendor.mockImplementation((payload: any, cb: any) => {
+        captured = payload;
+        cb(null, payload);
+      });
+
+      await createQuickbooksVendor({ DisplayName: 'Acme Corp' });
+
+      expect(captured.CurrencyRef).toBeUndefined();
+    });
+
     it('should handle API errors', async () => {
       mockQuickBooksInstance.createVendor.mockImplementation((_payload: any, cb: any) =>
         cb(new Error('SAXParseException: Premature end of file'), null)
@@ -95,6 +120,19 @@ describe('Vendor Handlers', () => {
       expect(result.result).toEqual(mockUpdated);
     });
 
+    it('should send Active false to make a vendor inactive, without other fields', async () => {
+      let captured: any;
+      mockQuickBooksInstance.updateVendor.mockImplementation((payload: any, cb: any) => {
+        captured = payload;
+        cb(null, { ...payload, SyncToken: '1' });
+      });
+
+      const result = await updateQuickbooksVendor({ Id: '56', SyncToken: '0', Active: false });
+
+      expect(result.isError).toBe(false);
+      expect(captured).toEqual({ Id: '56', SyncToken: '0', Active: false });
+    });
+
     it('should handle API errors', async () => {
       mockQuickBooksInstance.updateVendor.mockImplementation((_payload: any, cb: any) =>
         cb(new Error('Update failed'), null)
@@ -116,33 +154,14 @@ describe('Vendor Handlers', () => {
   });
 
   describe('deleteQuickbooksVendor', () => {
-    it('should delete a vendor', async () => {
-      const mockDeleted = { Id: '56', status: 'Deleted' };
-      mockQuickBooksInstance.deleteVendor.mockImplementation((_payload: any, cb: any) => cb(null, mockDeleted));
-
-      const result = await deleteQuickbooksVendor({ Id: '56', SyncToken: '0' });
-
-      expect(result.isError).toBe(false);
-      expect(result.result).toEqual(mockDeleted);
-    });
-
-    it('should handle API errors', async () => {
-      mockQuickBooksInstance.deleteVendor.mockImplementation((_payload: any, cb: any) =>
-        cb(new Error('Delete failed'), null)
-      );
-
+    it('should return an error pointing to update-vendor with Active false, without calling QuickBooks', async () => {
       const result = await deleteQuickbooksVendor({ Id: '56', SyncToken: '0' });
 
       expect(result.isError).toBe(true);
-    });
-
-    it('should handle authentication errors', async () => {
-      (mockQuickbooksClientClass.getInstance as any).mockRejectedValue(new Error('Auth failed'));
-
-      const result = await deleteQuickbooksVendor({ Id: '56', SyncToken: '0' });
-
-      expect(result.isError).toBe(true);
-      expect(result.error).toContain('Error: Auth failed');
+      expect(result.error).toContain('cannot delete vendors');
+      expect(result.error).toContain('Active: false');
+      expect(mockQuickBooksInstance.deleteVendor).not.toHaveBeenCalled();
+      expect(mockQuickbooksClientClass.getInstance).not.toHaveBeenCalled();
     });
   });
 

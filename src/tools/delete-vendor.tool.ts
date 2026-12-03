@@ -3,7 +3,9 @@ import { ToolDefinition } from "../types/tool-definition.js";
 import { z } from "zod";
 
 const toolName = "delete-vendor";
-const toolDescription = "Delete a vendor in QuickBooks Online.";
+const toolDescription =
+  "QuickBooks Online cannot delete vendors; this always returns an error. " +
+  "Use update-vendor with Active false to make a vendor inactive.";
 const toolSchema = z.object({
   vendor: z.object({
     Id: z.string(),
