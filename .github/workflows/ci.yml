@@ -25,3 +25,4 @@ jobs:
       - run: npm run build
       - run: npm run lint
       - run: npm test -- --runInBand
+      - run: npm run test:smoke
