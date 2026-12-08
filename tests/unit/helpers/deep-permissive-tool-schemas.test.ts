@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "@jest/globals";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { z } from "zod";
@@ -136,7 +136,11 @@ describe("deepPermissiveSchema on real tools", () => {
 
   it("matches main tools/list JSON for every tool except additionalProperties", async () => {
     const toolDefs = await loadAllTools();
-    expect(toolDefs.length).toBe(142);
+    // manifest.json lists every registered tool and is kept current by manifest:check.
+    const manifest = JSON.parse(
+      readFileSync(join(import.meta.dirname, "../../../manifest.json"), "utf8")
+    ) as { tools: unknown[] };
+    expect(toolDefs.length).toBe(manifest.tools.length);
 
     const mismatches: string[] = [];
     for (const def of toolDefs) {
