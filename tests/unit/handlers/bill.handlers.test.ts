@@ -10,7 +10,7 @@ jest.unstable_mockModule('../../../src/clients/quickbooks-client', () => ({
 // Dynamic imports after mock setup
 const { createQuickbooksBill } = await import('../../../src/handlers/create-quickbooks-bill.handler');
 const { getQuickbooksBill } = await import('../../../src/handlers/get-quickbooks-bill.handler');
-const { updateQuickbooksBill } = await import('../../../src/handlers/update-quickbooks-bill.handler');
+const { updateQuickbooksBill, patchQuickbooksBillLines } = await import('../../../src/handlers/update-quickbooks-bill.handler');
 const { deleteQuickbooksBill } = await import('../../../src/handlers/delete-quickbooks-bill.handler');
 const { searchQuickbooksBills } = await import('../../../src/handlers/search-quickbooks-bills.handler');
 
@@ -288,6 +288,164 @@ describe('Bill Handlers', () => {
       });
 
       expect(result.isError).toBe(false); // dropping line 2 was intentional, not a regression
+    });
+
+    describe('line modes and the paid-bill guard', () => {
+      // A paid property-tax bill: one tax line, one linked bill payment. On 2026-12-07
+      // an agent sent update-bill only a new fee line, believing it would be appended;
+      // the tax line was deleted and QBO shrank the linked payment to the new total.
+      const paidTaxBill = {
+        Id: '4384',
+        SyncToken: '9',
+        VendorRef: { value: '98' },
+        TotalAmt: 7589.29,
+        Balance: 0,
+        LinkedTxn: [{ TxnId: '1300000195', TxnType: 'BillPaymentCheck' }],
+        Line: [
+          {
+            Id: '1',
+            Amount: 7589.29,
+            DetailType: 'AccountBasedExpenseLineDetail',
+            Description: '179 2026 Q1',
+            AccountBasedExpenseLineDetail: { AccountRef: { value: '112' }, ClassRef: { value: '179' }, TaxCodeRef: { value: 'NON' } },
+          },
+        ],
+      };
+      const unpaid = { ...paidTaxBill, LinkedTxn: [] };
+      const feeLine = {
+        Amount: 1.5,
+        DetailType: 'AccountBasedExpenseLineDetail',
+        Description: 'Bill Pay processing fee',
+        AccountBasedExpenseLineDetail: { AccountRef: { value: '273' }, ClassRef: { value: '179' } },
+      };
+      let sentPayload: any;
+
+      beforeEach(() => {
+        sentPayload = undefined;
+        mockQuickBooksInstance.getBill.mockImplementation((_id: any, cb: any) => cb(null, paidTaxBill));
+        mockQuickBooksInstance.updateBill.mockImplementation((payload: any, cb: any) => {
+          sentPayload = payload;
+          cb(null, payload);
+        });
+      });
+
+      describe('update-bill (replace)', () => {
+        it('refuses the 2026-12-07 incident: a lone new line on a paid bill', async () => {
+          const result = await updateQuickbooksBill({ Id: '4384', Line: [feeLine] });
+
+          expect(result.isError).toBe(true);
+          expect(result.error).toContain('Refused');
+          expect(result.error).toContain('1300000195');
+          expect(result.error).toContain('patch-bill-lines');
+          expect(mockQuickBooksInstance.updateBill).not.toHaveBeenCalled();
+        });
+
+        it('replaces the line list on an unpaid bill, as documented', async () => {
+          mockQuickBooksInstance.getBill.mockImplementation((_id: any, cb: any) => cb(null, unpaid));
+
+          const result = await updateQuickbooksBill({ Id: '4384', Line: [feeLine] });
+
+          expect(result.isError).toBe(false);
+          expect(sentPayload.Line).toHaveLength(1);
+          expect(sentPayload.Line[0].Amount).toBe(1.5);
+        });
+
+        it('keeps an existing line resupplied by Id alongside a new one on a paid bill', async () => {
+          const result = await updateQuickbooksBill({ Id: '4384', Line: [{ Id: '1' }, feeLine] });
+
+          expect(result.isError).toBe(false);
+          expect(sentPayload.Line).toHaveLength(2);
+          expect(sentPayload.Line[0]).toEqual(paidTaxBill.Line[0]);
+        });
+
+        it('allows lowering a paid bill total with AllowTotalDecrease and never sends the flag', async () => {
+          const result = await updateQuickbooksBill({ Id: '4384', AllowTotalDecrease: true, Line: [{ Id: '1', Amount: 7589.28 }] });
+
+          expect(result.isError).toBe(false);
+          expect(sentPayload.AllowTotalDecrease).toBeUndefined();
+          expect(sentPayload.Line[0].Amount).toBe(7589.28);
+        });
+      });
+
+      describe('patch-bill-lines (patch)', () => {
+        it('appends a new line and keeps every existing line', async () => {
+          const result = await patchQuickbooksBillLines({ Id: '4384', Line: [feeLine] });
+
+          expect(result.isError).toBe(false);
+          expect(sentPayload.Line).toHaveLength(2);
+          expect(sentPayload.Line[0]).toEqual(paidTaxBill.Line[0]);
+          expect(sentPayload.Line[1].Amount).toBe(1.5);
+        });
+
+        it('merges a supplied Id into its line and keeps the others', async () => {
+          const twoLine = { ...unpaid, Line: [paidTaxBill.Line[0], { ...paidTaxBill.Line[0], Id: '2', Amount: 10 }] };
+          mockQuickBooksInstance.getBill.mockImplementation((_id: any, cb: any) => cb(null, twoLine));
+
+          await patchQuickbooksBillLines({ Id: '4384', Line: [{ Id: '2', Description: 'renamed' }] });
+
+          expect(sentPayload.Line.map((l: any) => l.Id)).toEqual(['1', '2']);
+          expect(sentPayload.Line[1].Description).toBe('renamed');
+          expect(sentPayload.Line[1].Amount).toBe(10);
+          expect(sentPayload.Line[1].AccountBasedExpenseLineDetail.ClassRef).toEqual({ value: '179' });
+        });
+
+        it('deletes a line only when flagged, and never sends Delete', async () => {
+          const twoLine = { ...unpaid, Line: [paidTaxBill.Line[0], { ...paidTaxBill.Line[0], Id: '2', Amount: 10 }] };
+          mockQuickBooksInstance.getBill.mockImplementation((_id: any, cb: any) => cb(null, twoLine));
+
+          await patchQuickbooksBillLines({ Id: '4384', Line: [{ Id: '2', Delete: true }, { ...feeLine, Delete: false }] });
+
+          expect(sentPayload.Line.map((l: any) => l.Id)).toEqual(['1', undefined]);
+          for (const line of sentPayload.Line) expect(line.Delete).toBeUndefined();
+        });
+
+        it('ignores a new line flagged Delete', async () => {
+          await patchQuickbooksBillLines({ Id: '4384', Line: [{ ...feeLine, Delete: true }] });
+
+          expect(sentPayload.Line).toEqual(paidTaxBill.Line);
+        });
+
+        it('rejects an Id that is not on the bill', async () => {
+          const result = await patchQuickbooksBillLines({ Id: '4384', Line: [{ Id: '99', Amount: 1 }] });
+
+          expect(result.isError).toBe(true);
+          expect(result.error).toContain('Line Id 99 does not exist');
+          expect(mockQuickBooksInstance.updateBill).not.toHaveBeenCalled();
+        });
+
+        it('refuses a Delete that lowers the total of a paid bill', async () => {
+          const result = await patchQuickbooksBillLines({ Id: '4384', Line: [{ Id: '1', Delete: true }] });
+
+          expect(result.isError).toBe(true);
+          expect(result.error).toContain('Delete: true removes a line');
+          expect(mockQuickBooksInstance.updateBill).not.toHaveBeenCalled();
+        });
+
+        it('handles a bill with no lines and no TotalAmt', async () => {
+          const bare = { Id: '7', SyncToken: '0', VendorRef: { value: '98' } };
+          mockQuickBooksInstance.getBill.mockImplementation((_id: any, cb: any) => cb(null, bare));
+          // QBO echoes the bill; a header-only write of a line-less bill has no Line at all.
+
+          const added = await patchQuickbooksBillLines({
+            Id: '7',
+            Line: [{ DetailType: 'AccountBasedExpenseLineDetail', AccountBasedExpenseLineDetail: { AccountRef: { value: '1' } } }],
+          });
+          expect(added.isError).toBe(false);
+          expect(sentPayload.Line).toHaveLength(1);
+
+          const headerOnly = await patchQuickbooksBillLines({ Id: '7', PrivateNote: 'x' });
+          expect(headerOnly.isError).toBe(false);
+
+          const replaced = await updateQuickbooksBill({ Id: '7', Line: [] });
+          expect(replaced.isError).toBe(false);
+        });
+
+        it('requires bill.Id', async () => {
+          const result = await patchQuickbooksBillLines({ Line: [feeLine] });
+          expect(result.isError).toBe(true);
+          expect(result.error).toContain('patch-bill-lines requires bill.Id');
+        });
+      });
     });
 
     it('should error if the whole line detail is dropped on the round-trip', async () => {
