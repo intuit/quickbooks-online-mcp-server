@@ -70,7 +70,11 @@ describe('SalesReceipt Handlers', () => {
           Line: [
             {
               DetailType: 'SalesItemLineDetail',
-              SalesItemLineDetail: { ClassRef: { value: '682828' } },
+              SalesItemLineDetail: { ClassRef: { value: '1' } },
+            },
+            {
+              DetailType: 'SalesItemLineDetail',
+              SalesItemLineDetail: { ClassRef: { value: '2' } },
             },
             { DetailType: 'SalesItemLineDetail', SalesItemLineDetail: {} },
           ],
