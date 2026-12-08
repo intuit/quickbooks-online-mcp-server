@@ -34,6 +34,7 @@ import { SearchCustomersTool } from "./tools/search-customers.tool.js";
 import { SearchEstimatesTool } from "./tools/search-estimates.tool.js";
 import { CreateBillTool } from "./tools/create-bill.tool.js";
 import { UpdateBillTool } from "./tools/update-bill.tool.js";
+import { PatchBillLinesTool } from "./tools/patch-bill-lines.tool.js";
 import { DeleteBillTool } from "./tools/delete-bill.tool.js";
 import { GetBillTool } from "./tools/get-bill.tool.js";
 import { CreateVendorTool } from "./tools/create-vendor.tool.js";
@@ -223,6 +224,7 @@ const main = async () => {
   // Add tools for bills
   RegisterTool(server, CreateBillTool);
   RegisterTool(server, UpdateBillTool);
+  RegisterTool(server, PatchBillLinesTool);
   RegisterTool(server, DeleteBillTool);
   RegisterTool(server, GetBillTool);
   RegisterTool(server, SearchBillsTool);

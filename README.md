@@ -211,7 +211,8 @@ Complete CRUD operations are available for all entity types:
 |------|-------------|
 | `create_bill` | Create a new bill |
 | `get_bill` | Get bill by ID |
-| `update_bill` | Update bill details |
+| `update_bill` | Update bill details; a `Line` array REPLACES all lines (unlisted lines are deleted) |
+| `patch_bill_lines` | Add, change or delete individual bill lines, keeping the rest |
 | `delete_bill` | Delete a bill |
 | `search_bills` | Search bills with filters |
 | `create_vendor` | Create a new vendor |
