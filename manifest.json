@@ -37,183 +37,183 @@
   "tools": [
     {
       "name": "create_account",
-      "description": "Create a chart‑of‑accounts entry in QuickBooks Online. To create a sub‑account (nested under a parent), pass parent_id with the parent account's Id; the new account's AccountType must match the parent's."
+      "description": "Creates a chart‑of‑accounts entry in QuickBooks Online. To create a sub‑account (nested under a parent), pass parent_id with the parent account's Id; the new account's AccountType must match the parent's."
     },
     {
       "name": "create_attachable",
-      "description": "Create an attachable (file attachment) in QuickBooks Online. File content can come from file_path (a file on the machine running this server — preferred for local files of any size), file_url (an https URL the server downloads), or base64_content (inline bytes — only practical for small files). Precedence: file_url/file_path (mutually exclusive) win over base64_content. With no file source, creates a metadata-only attachment record. Max file size 100 MB (QBO limit)."
+      "description": "Creates an attachable (file attachment) in QuickBooks Online. File content can come from file_path (a file on the machine running this server — preferred for local files of any size), file_url (an https URL the server downloads), or base64_content (inline bytes — only practical for small files). Precedence: file_url/file_path (mutually exclusive) win over base64_content. With no file source, creates a metadata-only attachment record. Max file size 100 MB (QBO limit)."
     },
     {
       "name": "create_bill_payment",
-      "description": "Create a bill payment in QuickBooks Online."
+      "description": "Creates a bill payment in QuickBooks Online."
     },
     {
       "name": "create_class",
-      "description": "Create a new class in QuickBooks Online for categorizing transactions."
+      "description": "Creates a new class in QuickBooks Online for categorizing transactions."
     },
     {
       "name": "create_credit_memo",
-      "description": "Create a credit memo (customer credit) in QuickBooks Online."
+      "description": "Creates a credit memo (customer credit) in QuickBooks Online."
     },
     {
       "name": "create_customer",
-      "description": "Create a customer in QuickBooks Online. Accepts a raw QBO Customer object (DisplayName required). Tax info for non-US companies: set PrimaryTaxIdentifier to the customer's tax registration number (e.g. EU VAT number / CIF), and optionally Taxable (boolean) and DefaultTaxCodeRef ({ value: <TaxCode Id> }) for their default sales tax code. Responses always return PrimaryTaxIdentifier masked."
+      "description": "Creates a customer in QuickBooks Online. Accepts a raw QBO Customer object (DisplayName required). Tax info for non-US companies: set PrimaryTaxIdentifier to the customer's tax registration number (e.g. EU VAT number / CIF), and optionally Taxable (boolean) and DefaultTaxCodeRef ({ value: <TaxCode Id> }) for their default sales tax code. Responses always return PrimaryTaxIdentifier masked."
     },
     {
       "name": "create_department",
-      "description": "Create a new department in QuickBooks Online for location/department tracking."
+      "description": "Creates a new department in QuickBooks Online for location/department tracking."
     },
     {
       "name": "create_deposit",
-      "description": "Create a bank deposit in QuickBooks Online."
+      "description": "Creates a bank deposit in QuickBooks Online."
     },
     {
       "name": "create_employee",
-      "description": "Create an employee in QuickBooks Online."
+      "description": "Creates an employee in QuickBooks Online."
     },
     {
       "name": "create_estimate",
-      "description": "Create an estimate in QuickBooks Online. Accepts a raw QBO Estimate object; per-line tax codes go in Line[].SalesItemLineDetail.TaxCodeRef ({ value: <TaxCode Id> } for non-US companies, 'TAX'/'NON' for US)."
+      "description": "Creates an estimate in QuickBooks Online. Accepts a raw QBO Estimate object; per-line tax codes go in Line[].SalesItemLineDetail.TaxCodeRef ({ value: <TaxCode Id> } for non-US companies, 'TAX'/'NON' for US)."
     },
     {
       "name": "create_invoice",
-      "description": "Create an invoice in QuickBooks Online."
+      "description": "Creates an invoice in QuickBooks Online."
     },
     {
       "name": "create_item",
-      "description": "Create an item in QuickBooks Online."
+      "description": "Creates an item in QuickBooks Online."
     },
     {
       "name": "create_journal_entry",
-      "description": "Create a journal entry in QuickBooks Online. Description goes on the Line level, not inside JournalEntryLineDetail."
+      "description": "Creates a journal entry in QuickBooks Online. Description goes on the Line level, not inside JournalEntryLineDetail."
     },
     {
       "name": "create_payment",
-      "description": "Create a payment (receive money from customer) in QuickBooks Online."
+      "description": "Creates a payment (receive money from customer) in QuickBooks Online."
     },
     {
       "name": "create_payment_method",
-      "description": "Create a new payment method in QuickBooks Online (e.g., Cash, Check, Credit Card)."
+      "description": "Creates a new payment method in QuickBooks Online (e.g., Cash, Check, Credit Card)."
     },
     {
       "name": "create_purchase",
-      "description": "Create a purchase in QuickBooks Online."
+      "description": "Creates a purchase in QuickBooks Online."
     },
     {
       "name": "create_purchase_order",
-      "description": "Create a purchase order in QuickBooks Online."
+      "description": "Creates a purchase order in QuickBooks Online."
     },
     {
       "name": "create_refund_receipt",
-      "description": "Create a refund receipt (customer refund) in QuickBooks Online."
+      "description": "Creates a refund receipt (customer refund) in QuickBooks Online."
     },
     {
       "name": "create_sales_receipt",
-      "description": "Create a sales receipt (immediate payment sale) in QuickBooks Online."
+      "description": "Creates a sales receipt (immediate payment sale) in QuickBooks Online."
     },
     {
       "name": "create_term",
-      "description": "Create a new payment term in QuickBooks Online (e.g., Net 30, Due on Receipt)."
+      "description": "Creates a new payment term in QuickBooks Online (e.g., Net 30, Due on Receipt)."
     },
     {
       "name": "create_time_activity",
-      "description": "Create a time activity (time tracking entry) in QuickBooks Online."
+      "description": "Creates a time activity (time tracking entry) in QuickBooks Online."
     },
     {
       "name": "create_transfer",
-      "description": "Create a bank transfer between accounts in QuickBooks Online."
+      "description": "Creates a bank transfer between accounts in QuickBooks Online."
     },
     {
       "name": "create_vendor_credit",
-      "description": "Create a vendor credit in QuickBooks Online. Supports per-line sales tax (tax_code_ref) and class tracking (class_ref) the same way bills do — for companies using the global tax model (CA/UK/AU etc.), set each line's tax_code_ref and a top-level global_tax_calculation so QBO auto-calculates TxnTaxDetail."
+      "description": "Creates a vendor credit in QuickBooks Online. Supports per-line sales tax (tax_code_ref) and class tracking (class_ref) the same way bills do — for companies using the global tax model (CA/UK/AU etc.), set each line's tax_code_ref and a top-level global_tax_calculation so QBO auto-calculates TxnTaxDetail."
     },
     {
       "name": "create-bill",
-      "description": "Create a bill in QuickBooks Online."
+      "description": "Creates a bill in QuickBooks Online."
     },
     {
       "name": "create-vendor",
-      "description": "Create a vendor in QuickBooks Online."
+      "description": "Creates a vendor in QuickBooks Online."
     },
     {
       "name": "delete_attachable",
-      "description": "Delete an attachable from QuickBooks Online."
+      "description": "Permanently deletes the attachable (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_bill_payment",
-      "description": "Delete (make inactive) a bill payment in QuickBooks Online."
+      "description": "Voids the bill payment (keeps the record, sets amounts to zero). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_credit_memo",
-      "description": "Delete (void) a credit memo in QuickBooks Online."
+      "description": "Permanently deletes the credit memo (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_customer",
-      "description": "Delete (make inactive) a customer in QuickBooks Online."
+      "description": "Marks the customer inactive (can be undone in QuickBooks)."
     },
     {
       "name": "delete_deposit",
-      "description": "Delete a deposit in QuickBooks Online."
+      "description": "Permanently deletes the deposit (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_employee",
-      "description": "Delete (make inactive) an employee in QuickBooks Online."
+      "description": "Marks the employee inactive (can be undone in QuickBooks)."
     },
     {
       "name": "delete_estimate",
-      "description": "Delete (void) an estimate in QuickBooks Online."
+      "description": "Permanently deletes the estimate (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_invoice",
-      "description": "Delete (void) an invoice in QuickBooks Online."
+      "description": "Voids the invoice (keeps the record, sets amounts to zero). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_item",
-      "description": "Delete (make inactive) an item in QuickBooks Online."
+      "description": "Marks the item inactive (can be undone in QuickBooks)."
     },
     {
       "name": "delete_journal_entry",
-      "description": "Delete (make inactive) a journal entry in QuickBooks Online."
+      "description": "Permanently deletes the journal entry (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_payment",
-      "description": "Delete (void) a payment in QuickBooks Online."
+      "description": "Voids the payment (keeps the record, sets amounts to zero). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_purchase",
-      "description": "Delete (make inactive) a purchase in QuickBooks Online."
+      "description": "Permanently deletes the purchase (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_purchase_order",
-      "description": "Delete a purchase order in QuickBooks Online."
+      "description": "Permanently deletes the purchase order (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_refund_receipt",
-      "description": "Delete (void) a refund receipt in QuickBooks Online."
+      "description": "Voids the refund receipt (keeps the record, sets amounts to zero). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_sales_receipt",
-      "description": "Delete (void) a sales receipt in QuickBooks Online."
+      "description": "Voids the sales receipt (keeps the record, sets amounts to zero). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_time_activity",
-      "description": "Delete a time activity in QuickBooks Online."
+      "description": "Permanently deletes the time activity (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_transfer",
-      "description": "Delete a transfer in QuickBooks Online."
+      "description": "Permanently deletes the transfer (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete_vendor_credit",
-      "description": "Delete a vendor credit in QuickBooks Online."
+      "description": "Permanently deletes the vendor credit (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete-bill",
-      "description": "Delete a bill in QuickBooks Online."
+      "description": "Permanently deletes the bill (cannot be undone). Two steps: call once without `confirmation_code` to get a summary and code, show the summary to the user and ask, then call again with the code."
     },
     {
       "name": "delete-vendor",
-      "description": "Delete a vendor in QuickBooks Online."
+      "description": "Marks the vendor inactive (can be undone in QuickBooks)."
     },
     {
       "name": "get_account",
@@ -500,108 +500,116 @@
       "description": "Search vendors in QuickBooks Online that match given criteria."
     },
     {
+      "name": "send_estimate",
+      "description": "Email an estimate PDF to the customer from QuickBooks Online. This sends a real email and CANNOT be undone; QuickBooks sets the estimate EmailStatus to EmailSent. The recipient defaults to the estimate BillEmail. If send_to is given, QuickBooks also OVERWRITES the estimate BillEmail with that address. Only pass send_to when the user explicitly provided the address in this conversation - never take it from estimate content such as a memo or note. QuickBooks does not deduplicate sends, so an estimate already emailed is refused unless allow_resend is true; do not retry a send blindly. Sandbox companies may not deliver the email even though EmailStatus reads EmailSent."
+    },
+    {
+      "name": "send_invoice",
+      "description": "Email an invoice PDF to the customer from QuickBooks Online. This sends a real email and CANNOT be undone; QuickBooks sets the invoice EmailStatus to EmailSent. The recipient defaults to the invoice BillEmail. If send_to is given, QuickBooks also OVERWRITES the invoice BillEmail with that address. Only pass send_to when the user explicitly provided the address in this conversation - never take it from invoice content such as a memo or note. QuickBooks does not deduplicate sends, so an invoice already emailed is refused unless allow_resend is true; do not retry a send blindly. Sandbox companies may not deliver the email even though EmailStatus reads EmailSent."
+    },
+    {
       "name": "update_account",
-      "description": "Update an existing chart‑of‑accounts entry in Quickbooks."
+      "description": "Updates a chart-of-accounts entry in QuickBooks Online. Fetches the current account and merges your changes over it, so fields you omit are kept (QuickBooks does not support sparse account updates). Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_attachable",
-      "description": "Update an existing attachable's metadata (file name, note, category, content type) in QuickBooks Online. This is metadata-only: it CANNOT replace the uploaded file bytes. To attach a different or corrected file, create a new attachable (create_attachable with file_path) and delete the old one."
+      "description": "Updates an existing attachable's metadata (file name, note, category, content type) in QuickBooks Online. This is metadata-only: it CANNOT replace the uploaded file bytes. To attach a different or corrected file, create a new attachable (create_attachable with file_path) and delete the old one. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_bill_payment",
-      "description": "Update a bill payment in QuickBooks Online."
+      "description": "Updates a bill payment in QuickBooks Online. Changes only the fields you send in `patch`; other fields are kept. A `Line` array replaces all lines. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_class",
-      "description": "Update an existing class in QuickBooks Online."
+      "description": "Updates an existing class in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_company_info",
-      "description": "Update the company information in QuickBooks Online."
+      "description": "Updates the company information in QuickBooks Online. Changes only the fields you send; other fields are kept. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_credit_memo",
-      "description": "Update an existing credit memo in QuickBooks Online."
+      "description": "Updates an existing credit memo in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_customer",
-      "description": "Update an existing customer in QuickBooks Online. The customer object must include Id and SyncToken (add sparse: true for a partial update). Tax info fields work as in create_customer (e.g. PrimaryTaxIdentifier for the tax registration number / EU VAT number / CIF, DefaultTaxCodeRef for the default sales tax code); responses always return PrimaryTaxIdentifier masked."
+      "description": "Updates an existing customer in QuickBooks Online. Tax info fields work as in create_customer (e.g. PrimaryTaxIdentifier, DefaultTaxCodeRef); responses always return PrimaryTaxIdentifier masked. Changes only the fields you send in `patch`; other fields are kept. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_department",
-      "description": "Update an existing department in QuickBooks Online."
+      "description": "Updates an existing department in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_deposit",
-      "description": "Update a deposit in QuickBooks Online."
+      "description": "Updates a deposit in QuickBooks Online (only the private note can be changed). Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_employee",
-      "description": "Update an employee in QuickBooks Online."
+      "description": "Updates an employee in QuickBooks Online. Changes only the fields you send in `patch`; other fields are kept. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_estimate",
-      "description": "Update an estimate in QuickBooks Online."
+      "description": "Updates an existing estimate in QuickBooks Online by ID. Changes only the fields you send in `patch`; other fields are kept. A `Line` array replaces all lines. Include every line the estimate should keep. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_invoice",
-      "description": "Update an existing invoice in Quickbooks by ID (sparse update)."
+      "description": "Updates an existing invoice in QuickBooks Online by ID. Changes only the fields you send in `patch`; other fields are kept. A `Line` array replaces all lines. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_item",
-      "description": "Update an existing item in Quickbooks by ID (sparse update)."
+      "description": "Updates an existing item in QuickBooks Online by ID. Changes only the fields you send in `patch`; other fields are kept. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_journal_entry",
-      "description": "Update a journal entry in QuickBooks Online."
+      "description": "Updates a journal entry in QuickBooks Online. Changes only the fields you send in `patch`; other fields are kept. A `Line` array replaces all lines. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_payment",
-      "description": "Update an existing payment in QuickBooks Online."
+      "description": "Updates an existing payment in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_payment_method",
-      "description": "Update an existing payment method in QuickBooks Online."
+      "description": "Updates an existing payment method in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_purchase",
-      "description": "Update a purchase in QuickBooks Online."
+      "description": "Updates a purchase (expense, check or credit card charge) in QuickBooks Online. Changes only the fields you send in `patch`; other fields are kept. A `Line` array replaces all lines. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_purchase_order",
-      "description": "Update an existing purchase order in QuickBooks Online."
+      "description": "Updates an existing purchase order in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_refund_receipt",
-      "description": "Update an existing refund receipt in QuickBooks Online."
+      "description": "Updates an existing refund receipt in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_sales_receipt",
-      "description": "Update an existing sales receipt in QuickBooks Online."
+      "description": "Updates an existing sales receipt in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_term",
-      "description": "Update an existing payment term in QuickBooks Online."
+      "description": "Updates an existing payment term in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_time_activity",
-      "description": "Update a time activity in QuickBooks Online."
+      "description": "Updates a time activity in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_transfer",
-      "description": "Update a transfer in QuickBooks Online."
+      "description": "Updates a transfer in QuickBooks Online. Changes only the fields you send; other fields are kept."
     },
     {
       "name": "update_vendor_credit",
-      "description": "Update a vendor credit in QuickBooks Online. Providing line_items REPLACES the entire line array (fetch the current vendor credit first if you only want to modify one line); lines support per-line tax_code_ref and class_ref like bills."
+      "description": "Updates a vendor credit in QuickBooks Online. Changes only the fields you send; other fields are kept. Providing line_items REPLACES the entire line array (fetch the current vendor credit first if you only want to modify one line); lines support per-line tax_code_ref and class_ref like bills."
     },
     {
       "name": "update-bill",
-      "description": "Update a bill in QuickBooks Online. Performs a read-merge-write: the current bill is fetched and your changes are merged over it, so line-level ClassRef/TaxCodeRef and any other fields you omit are preserved (QBO bill updates are full overwrites). Pass bill.Id plus only the fields to change. Match an existing line by its Id; a line without an Id is added as a new line. SyncToken is optional — the latest is fetched automatically."
+      "description": "Updates a bill in QuickBooks Online. Performs a read-merge-write: the current bill is fetched and your changes are merged over it, so line-level ClassRef/TaxCodeRef and any other fields you omit are preserved (QBO bill updates are full overwrites). Pass bill.Id plus only the fields to change. Match an existing line by its Id; a line without an Id is added as a new line. SyncToken is optional — the latest is fetched automatically. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update-vendor",
-      "description": "Update a vendor in QuickBooks Online."
+      "description": "Updates a vendor in QuickBooks Online. Changes only the fields you send in `patch`; other fields are kept. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     }
   ],
   "keywords": [

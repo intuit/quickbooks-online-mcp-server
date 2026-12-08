@@ -36,9 +36,11 @@ for (const f of registeredFiles) {
   else unparsable.push(`${f}.tool.ts`);
 }
 
-// Verbs of the 142 tools registered today. A tool with any other verb (void_, send_,
-// upsert_ ...) must be classified deliberately, not slip past the write checks.
-const KNOWN_VERBS = ['create', 'update', 'delete', 'get', 'search', 'read'];
+// Verbs of the tools registered today. A tool with any other verb (void_, upsert_ ...)
+// must be classified deliberately, not slip past the write checks. `send` is outward-facing
+// but is not a create/update/delete: it emails an existing document and carries its own
+// duplicate-send guard (EmailStatus check, allow_resend).
+const KNOWN_VERBS = ['create', 'update', 'delete', 'get', 'search', 'read', 'send'];
 const verbOf = (n: string) => n.split(/[_-]/)[0];
 
 const isWrite = (n: string) => /^(create|update|delete)[_-]/.test(n);
