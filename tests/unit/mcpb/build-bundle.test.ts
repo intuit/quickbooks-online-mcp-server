@@ -11,6 +11,8 @@ import { spawnSync } from "node:child_process";
 import {
   buildBundle,
   defaultCommandRunner,
+  shellArg,
+  spawnPlan,
   isMainModule,
   main,
   modulePath,
@@ -75,6 +77,7 @@ describe("buildBundle", () => {
   it("stages files and invokes validate and pack", () => {
     const output = buildBundle({
       root: fixtureRoot,
+      platform: "linux",
       runCommand: recordingRunner,
     });
     expect(output).toBe(
@@ -86,6 +89,25 @@ describe("buildBundle", () => {
       join(fixtureRoot, "node_modules", ".bin", "mcpb"),
     ]);
     expect(calls[0]?.args).toContain("--omit=dev");
+  });
+
+  it("quotes only arguments that need it", () => {
+    expect(shellArg("npm")).toBe("npm");
+    expect(shellArg("C:\\Users\\Jane Doe\\x")).toBe('"C:\\Users\\Jane Doe\\x"');
+    expect(shellArg('a"b')).toBe('"a\\"b"');
+  });
+
+  it("spawns through a shell with quoted arguments only on win32", () => {
+    expect(spawnPlan("npm", ["ci", "a b"], "win32")).toEqual({
+      command: "npm",
+      args: ["ci", '"a b"'],
+      shell: true,
+    });
+    expect(spawnPlan("npm", ["ci", "a b"], "linux")).toEqual({
+      command: "npm",
+      args: ["ci", "a b"],
+      shell: false,
+    });
   });
 
   it("selects mcpb.cmd on win32", () => {

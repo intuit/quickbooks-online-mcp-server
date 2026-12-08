@@ -23,8 +23,28 @@ export type CommandRunner = (
   cwd: string,
 ) => CommandRunResult;
 
-export const defaultCommandRunner: CommandRunner = (command, args, cwd) =>
-  spawnSync(command, args, { cwd, stdio: "inherit" });
+export const shellArg = (arg: string): string =>
+  /[\s"]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg;
+
+// On Windows, npm and node_modules/.bin/*.cmd are batch files, which cannot be
+// spawned without a shell, so each argument is quoted for cmd.exe instead.
+export const spawnPlan = (
+  command: string,
+  args: string[],
+  platform: NodeJS.Platform,
+): { command: string; args: string[]; shell: boolean } =>
+  platform === "win32"
+    ? { command: shellArg(command), args: args.map(shellArg), shell: true }
+    : { command, args, shell: false };
+
+export const defaultCommandRunner: CommandRunner = (command, args, cwd) => {
+  const plan = spawnPlan(command, args, process.platform);
+  return spawnSync(plan.command, plan.args, {
+    cwd,
+    stdio: "inherit",
+    shell: plan.shell,
+  });
+};
 
 export const runCommand = (
   command: string,
