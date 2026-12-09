@@ -359,3 +359,198 @@ describe('safeFileName sanitisation', () => {
     expect(safeFileName('C:\\Windows\\System32\\evil.dll')).toBe('evil.dll');
   });
 });
+
+// ── every remaining guard and fallback, so the 100% coverage gate holds ──────
+describe('download guards and fallbacks', () => {
+  const run = (params: any) => (DownloadAttachmentTool.handler as any)({ params });
+  const redirect = (location: string | null, body: any = { cancel: async () => undefined }) => ({
+    status: 302,
+    ok: false,
+    headers: { get: (h: string) => (h === 'location' ? location : null) },
+    body,
+  });
+
+  it('refuses a download link that is not a URL at all', async () => {
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) =>
+      cb(null, attachable({ TempDownloadUri: 'not a url' }))
+    );
+    const res = await downloadQuickbooksAttachment({ attachable_id: '1' });
+    expect(res.isError).toBe(true);
+    expect(res.error).toMatch(/not a valid URL/);
+  });
+
+  it('reports an attachable QuickBooks did not return', async () => {
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) => cb(null, null));
+    const res = await downloadQuickbooksAttachment({ attachable_id: '42' });
+    expect(res).toEqual({ result: null, isError: true, error: 'Attachable 42 not found.' });
+  });
+
+  it('reports a redirect that carries no Location header', async () => {
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) => cb(null, attachable()));
+    // No body at all, so cancelling it is skipped.
+    mockFetch(async () => redirect(null, undefined));
+    const res = await downloadQuickbooksAttachment({ attachable_id: '1' });
+    expect(res.isError).toBe(true);
+    expect(res.error).toMatch(/without a Location header/);
+  });
+
+  it('gives up after the redirect limit, even on allowed hosts', async () => {
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) => cb(null, attachable()));
+    // A body whose cancel() rejects must not break the redirect handling.
+    mockFetch(async () => redirect('https://cdn.intuitcdn.net/again', { cancel: async () => { throw new Error('gone'); } }));
+    const res = await downloadQuickbooksAttachment({ attachable_id: '1' });
+    expect(res.isError).toBe(true);
+    expect(res.error).toMatch(/exceeded 3 redirects/);
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
+  });
+
+  it('honours a configured download timeout and passes an abort signal to fetch', async () => {
+    process.env.QBO_ATTACHMENT_DOWNLOAD_TIMEOUT_MS = '5000';
+    try {
+      mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) => cb(null, attachable()));
+      mockFetch(async () => okResponse(PDF));
+      const res = await downloadQuickbooksAttachment({ attachable_id: '1' });
+      expect(res.isError).toBe(false);
+      expect(fetchSpy.mock.calls[0][1]).toMatchObject({ redirect: 'manual', signal: expect.any(AbortSignal) });
+    } finally {
+      delete process.env.QBO_ATTACHMENT_DOWNLOAD_TIMEOUT_MS;
+    }
+  });
+
+  it('falls back to the requested id, a generic name and the response type when QBO omits them', async () => {
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) =>
+      cb(null, { TempDownloadUri: SIGNED })
+    );
+    mockFetch(async () => okResponse(PDF, 'image/png'));
+    const res = await downloadQuickbooksAttachment({ attachable_id: '55' });
+    expect(res.result!.meta).toEqual({
+      attachableId: '55',
+      fileName: 'attachment-55',
+      contentType: 'image/png',
+      bytes: PDF.length,
+      attachedTo: undefined,
+    });
+  });
+
+  it('uses application/octet-stream when neither QBO nor the response names a type', async () => {
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) =>
+      cb(null, { Id: '9', FileName: 'x.bin', TempDownloadUri: SIGNED, AttachableRef: [] })
+    );
+    mockFetch(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      arrayBuffer: async () => PDF.buffer.slice(PDF.byteOffset, PDF.byteOffset + PDF.byteLength),
+    }));
+    const res = await downloadQuickbooksAttachment({ attachable_id: '9' });
+    expect(res.result!.meta.contentType).toBe('application/octet-stream');
+    expect(res.result!.meta.attachedTo).toBeUndefined();
+  });
+
+  it('ignores an unusable size cap and keeps the default', async () => {
+    process.env.QBO_ATTACHMENT_MAX_BYTES = 'not-a-number';
+    try {
+      mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) => cb(null, attachable()));
+      mockFetch(async () => okResponse(PDF));
+      const res = await downloadQuickbooksAttachment({ attachable_id: '1' });
+      expect(res.isError).toBe(false);
+    } finally {
+      delete process.env.QBO_ATTACHMENT_MAX_BYTES;
+    }
+  });
+
+  it('surfaces a QuickBooks read error through the tool', async () => {
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) => cb(new Error('boom')));
+    const out = await run({ attachable_id: '1' });
+    expect(out.content[0].text).toMatch(/^Error downloading attachment: .*boom/);
+  });
+
+  it('reports an output directory that does not exist', async () => {
+    process.env.QBO_ATTACHMENT_OUTPUT_DIR = path.join(outDir, 'missing-dir');
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) => cb(null, attachable()));
+    mockFetch(async () => okResponse(PDF));
+    const out = await run({ attachable_id: '1' });
+    expect(out.content[0].text).toMatch(/^Error: Output directory .* does not resolve/);
+  });
+
+  it('writes to the OS temp directory when no output directory is configured', async () => {
+    process.env.QBO_ATTACHMENT_OUTPUT_DIR = '   ';
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) =>
+      cb(null, attachable({ Id: 'tmpdir-default-test' }))
+    );
+    mockFetch(async () => okResponse(PDF));
+    const out = await run({ attachable_id: 'tmpdir-default-test' });
+    const saved = JSON.parse(out.content[1].text).path;
+    try {
+      expect(saved).toBe(path.join(fs.realpathSync(os.tmpdir()), 'tmpdir-default-test-vendor-invoice.pdf'));
+    } finally {
+      fs.rmSync(saved, { force: true });
+    }
+  });
+
+  it('refuses to write through a directory link at the destination', async () => {
+    // A junction (Windows) or directory symlink (POSIX) needs no special
+    // privileges, so this runs everywhere, unlike the file-symlink test above.
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) => cb(null, attachable()));
+    mockFetch(async () => okResponse(PDF));
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qbo-outside-'));
+    try {
+      fs.symlinkSync(outsideDir, path.join(fs.realpathSync(outDir), 'linked.pdf'), 'junction');
+      const out = await run({ attachable_id: '1', output_path: 'linked.pdf', overwrite: true });
+      expect(out.content[0].text).toMatch(/symbolic link; refusing to write through it/);
+      expect(fs.readdirSync(outsideDir)).toEqual([]);
+    } finally {
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it('reports a failed write instead of throwing', async () => {
+    mockQuickBooksInstance.getAttachable.mockImplementation((_i: any, cb: any) => cb(null, attachable()));
+    mockFetch(async () => okResponse(PDF));
+    // A directory where the file should go: overwrite:true tries to unlink it and fails.
+    fs.mkdirSync(path.join(outDir, 'taken.pdf'));
+    const out = await run({ attachable_id: '1', output_path: 'taken.pdf', overwrite: true });
+    expect(out.content[0].text).toMatch(/^Error writing the file: /);
+  });
+
+  it('rejects an output path whose parent is missing or links outside the directory', () => {
+    const root = fs.realpathSync(outDir);
+    expect(resolveAttachmentPath('nope/file.pdf', root)).toEqual({
+      error: expect.stringContaining('parent directory does not exist'),
+    });
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qbo-outside-'));
+    try {
+      fs.symlinkSync(outsideDir, path.join(root, 'escape-link'), 'junction');
+      expect(resolveAttachmentPath(path.join('escape-link', 'file.pdf'), root)).toEqual({
+        error: expect.stringContaining('resolves outside the output directory'),
+      });
+    } finally {
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('attachable tools report QuickBooks errors', () => {
+  const boom = (_a: any, cb: any) => cb(new Error('qbo down'));
+
+  it('get_attachable', async () => {
+    const { GetAttachableTool } = await import('../../../src/tools/get-attachable.tool');
+    mockQuickBooksInstance.getAttachable.mockImplementation(boom);
+    const out = await (GetAttachableTool.handler as any)({ params: { id: '1' } });
+    expect(out.content[0].text).toMatch(/^Error: .*qbo down/);
+  });
+
+  it('search_attachables', async () => {
+    const { SearchAttachablesTool } = await import('../../../src/tools/search-attachables.tool');
+    mockQuickBooksInstance.findAttachables.mockImplementation(boom);
+    const out = await (SearchAttachablesTool.handler as any)({ params: {} });
+    expect(out.content[0].text).toMatch(/^Error: .*qbo down/);
+  });
+
+  it('update_attachable', async () => {
+    const { UpdateAttachableTool } = await import('../../../src/tools/update-attachable.tool');
+    mockQuickBooksInstance.updateAttachable.mockImplementation(boom);
+    const out = await (UpdateAttachableTool.handler as any)({ params: { id: '1', sync_token: '0' } });
+    expect(out.content[0].text).toMatch(/^Error: .*qbo down/);
+  });
+});

@@ -39,8 +39,9 @@ for (const f of registeredFiles) {
 // Verbs of the tools registered today. A tool with any other verb (void_, upsert_ ...)
 // must be classified deliberately, not slip past the write checks. `send` is outward-facing
 // but is not a create/update/delete: it emails an existing document and carries its own
-// duplicate-send guard (EmailStatus check, allow_resend).
-const KNOWN_VERBS = ['create', 'update', 'delete', 'get', 'search', 'read', 'send'];
+// duplicate-send guard (EmailStatus check, allow_resend). `download` is a read: it copies an
+// attachment's bytes out of QuickBooks to local disk and writes nothing to QuickBooks.
+const KNOWN_VERBS = ['create', 'update', 'delete', 'get', 'search', 'read', 'send', 'download'];
 const verbOf = (n: string) => n.split(/[_-]/)[0];
 
 const isWrite = (n: string) => /^(create|update|delete)[_-]/.test(n);
