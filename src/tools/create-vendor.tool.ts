@@ -25,7 +25,7 @@ const toolSchema = z.object({
       PostalCode: z.string().optional(),
     }).optional(),
     // Vendor currency drives transaction currency and CANNOT be changed after
-    // the vendor's first use — it must be settable at create (defect #15).
+    // the vendor's first use — it must be settable at create.
     CurrencyRef: z.object({ value: z.string(), name: z.string().optional() }).optional()
       .describe("Vendor currency (e.g. {value:'USD'}). Immutable after first transaction — set it now."),
     TermRef: z.object({ value: z.string(), name: z.string().optional() }).optional()

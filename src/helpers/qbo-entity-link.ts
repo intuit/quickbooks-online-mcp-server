@@ -1,5 +1,3 @@
-import { QuickbooksClient } from "../clients/quickbooks-client.js";
-
 // QBO web-app deep-link slugs per entity. txnId resolves against whichever
 // company is ACTIVE IN THE USER'S BROWSER SESSION, not the realm this MCP
 // instance is bound to — which is why every link is prefixed with the company
@@ -35,6 +33,9 @@ export function supportedLinkEntityTypes(): string[] {
 let companyNamePromise: Promise<string> | null = null;
 
 async function fetchCompanyName(): Promise<string> {
+  // Imported lazily: register-tool imports this module, and loading the client
+  // at import time would make every tool registration require OAuth env vars.
+  const { QuickbooksClient } = await import("../clients/quickbooks-client.js");
   const quickbooks: any = await QuickbooksClient.getInstance();
   const { realmId } = await QuickbooksClient.getAuthCredentials();
   return new Promise((resolve) => {
@@ -75,6 +76,8 @@ export async function buildQboLink(entityType: string, id: string): Promise<stri
 // Map a create_/update_ tool name to the entity type used for deep links.
 // Only transaction entities QBO exposes web deep links for are mapped —
 // list entities (vendor, customer, item, account, ...) have no txnId page.
+// Values must be ENTITY_SLUGS keys, not slugs: buildQboLink resolves them
+// through that table ("payment" -> "recvpayment").
 const TOOL_ENTITY_MAP: Array<[RegExp, string]> = [
   [/^(create|update)[-_]bill[-_]payment$/, "billpayment"],
   [/^(create|update)[-_]bill$/, "bill"],
@@ -82,7 +85,7 @@ const TOOL_ENTITY_MAP: Array<[RegExp, string]> = [
   [/^(create|update)[-_]transfer$/, "transfer"],
   [/^(create|update)[-_]journal[-_]entry$/, "journal"],
   [/^(create|update)[-_]deposit$/, "deposit"],
-  [/^(create|update)[-_]payment$/, "recvpayment"],
+  [/^(create|update)[-_]payment$/, "payment"],
   [/^(create|update)[-_]invoice$/, "invoice"],
   [/^(create|update)[-_]credit[-_]memo$/, "creditmemo"],
   [/^(create|update)[-_]vendor[-_]credit$/, "vendorcredit"],
@@ -117,9 +120,9 @@ export async function injectQboLinkIntoContent(
           : parsed;
       const id = (entity as any)?.Id;
       if (!id) return;
-      const link = await buildQboLink(entityType, String(id));
-      if (!link) return;
-      parsed.qbo_link = link;
+      // Always defined: every TOOL_ENTITY_MAP value is an ENTITY_SLUGS key
+      // (pinned per tool by qbo-entity-link.test.ts) and id is non-empty.
+      parsed.qbo_link = await buildQboLink(entityType, String(id));
       const pretty = item.text.includes("\n");
       item.text = pretty ? JSON.stringify(parsed, null, 2) : JSON.stringify(parsed);
       return; // only the first JSON payload gets the link

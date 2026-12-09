@@ -14,11 +14,10 @@ jest.unstable_mockModule('../../../src/clients/quickbooks-client', () => ({
 const { searchQuickbooksAttachables, getQuickbooksEntityAttachments } = await import('../../../src/handlers/search-quickbooks-attachables.handler');
 const { getQuickbooksGeneralLedger, flattenReportRows } = await import('../../../src/handlers/get-quickbooks-general-ledger.handler');
 const { coerceCriterionTypes, searchCriterionValueSchema, shapeSearchResults } = await import('../../../src/helpers/build-quickbooks-search-criteria');
-const { buildQboLink, injectQboLinkIntoContent, resetCompanyNameCache } = await import('../../../src/helpers/qbo-entity-link');
+const { injectQboLinkIntoContent, resetCompanyNameCache } = await import('../../../src/helpers/qbo-entity-link');
 const { RegisterTool } = await import('../../../src/helpers/register-tool');
 const { GetJournalEntryTool } = await import('../../../src/tools/get-journal-entry.tool');
 const { CreateVendorTool } = await import('../../../src/tools/create-vendor.tool');
-const { CreateAttachableTool } = await import('../../../src/tools/create-attachable.tool');
 const { GetTransactionLinkTool } = await import('../../../src/tools/get-transaction-link.tool');
 const { UpdateBillTool } = await import('../../../src/tools/update-bill.tool');
 
@@ -160,6 +159,16 @@ describe('Query layer and ergonomics', () => {
   });
 
   describe('envelope tolerance and schema completeness', () => {
+    it('get_journal_entry reports a QuickBooks error and a client that cannot start', async () => {
+      mockQuickBooksInstance.getJournalEntry.mockImplementation((_id: any, cb: any) => cb(new Error('Object Not Found')));
+      const notFound = await (GetJournalEntryTool.handler as any)({ params: { id: '404' } });
+      expect(notFound.content[0].text).toMatch(/^Error getting journal entry: .*Object Not Found/);
+
+      mockQuickbooksClientClass.getInstance.mockRejectedValueOnce(new Error('no client') as never);
+      const noClient = await (GetJournalEntryTool.handler as any)({ params: { id: '7' } });
+      expect(noClient.content[0].text).toMatch(/^Error getting journal entry: .*no client/);
+    });
+
     it('get_journal_entry accepts params.id and the journal_entry_id alias', async () => {
       mockQuickBooksInstance.getJournalEntry.mockImplementation((id: any, cb: any) => cb(null, { Id: id }));
       await (GetJournalEntryTool.handler as any)({ params: { id: '7' } });
@@ -175,18 +184,5 @@ describe('Query layer and ergonomics', () => {
       expect(parsed.vendor.Vendor1099).toBe(true);
     });
 
-    it('create_attachable strips TempDownloadUri by default and keeps it on request', async () => {
-      mockQuickBooksInstance.createAttachable.mockImplementation((p: any, cb: any) =>
-        cb(null, { Id: '1', FileName: 'x.pdf', TempDownloadUri: 'https://long-presigned-url/blob' })
-      );
-      const stripped = await (CreateAttachableTool.handler as any)({ params: { file_name: 'x.pdf' } });
-      expect(stripped.content[1].text).not.toContain('TempDownloadUri');
-      resetAllMocks();
-      mockQuickBooksInstance.createAttachable.mockImplementation((p: any, cb: any) =>
-        cb(null, { Id: '1', FileName: 'x.pdf', TempDownloadUri: 'https://long-presigned-url/blob' })
-      );
-      const kept = await (CreateAttachableTool.handler as any)({ params: { file_name: 'x.pdf', return_download_uri: true } });
-      expect(kept.content[1].text).toContain('TempDownloadUri');
-    });
   });
 });

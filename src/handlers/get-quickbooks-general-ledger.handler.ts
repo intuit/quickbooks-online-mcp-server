@@ -9,7 +9,7 @@ export interface GeneralLedgerOptions {
   account?: string;
   source_account?: string;
   sort_by?: string;
-  /** Return compact flattened rows instead of QBO's raw nested report (defect #12). */
+  /** Return compact flattened rows instead of QBO's raw nested report. */
   summary?: boolean;
   /** With summary, keep only these columns (by column title). */
   fields?: string[];

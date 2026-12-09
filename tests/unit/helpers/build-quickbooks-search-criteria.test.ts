@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@jest/globals';
-import { buildQuickbooksSearchCriteria } from '../../../src/helpers/build-quickbooks-search-criteria';
+import { buildQuickbooksSearchCriteria, shapeSearchResults } from '../../../src/helpers/build-quickbooks-search-criteria';
 
 describe('buildQuickbooksSearchCriteria – Fixes #13', () => {
   it('should pass through a simple criteria object', () => {
@@ -88,5 +88,35 @@ describe('buildQuickbooksSearchCriteria – Fixes #13', () => {
     // Not advanced, so returned as-is per the pass-through logic
     expect(buildQuickbooksSearchCriteria(null as any)).toBeNull();
     expect(buildQuickbooksSearchCriteria(undefined as any)).toBeUndefined();
+  });
+
+  it('coerces {field,value} entries of a raw array and forwards any other entry untouched', () => {
+    const rawEntry = { Name: 'Foo' };
+    const result = buildQuickbooksSearchCriteria([
+      { field: 'Active', value: 'false' }, // boolean field: "false" must reach QBO as false
+      { field: 'Taxable', value: 'yes' }, // boolean field, but not a boolean string: left alone
+      rawEntry,
+    ]) as Array<Record<string, any>>;
+
+    expect(result[0]).toEqual({ field: 'Active', value: false });
+    expect(result[1]).toEqual({ field: 'Taxable', value: 'yes' });
+    expect(result[2]).toBe(rawEntry);
+  });
+});
+
+describe('shapeSearchResults', () => {
+  it('returns the results unchanged when neither summary nor fields is requested', () => {
+    const entities = [{ Id: '1', Line: [{ Amount: 5 }] }];
+    expect(shapeSearchResults(entities, {})).toBe(entities);
+    expect(shapeSearchResults(entities, { fields: [] })).toBe(entities);
+  });
+
+  it('omits a projected field whose path does not exist on an entity', () => {
+    const shaped = shapeSearchResults(
+      [{ Id: '1' }, { Id: '2', VendorRef: { name: 'Acme', value: '41' } }],
+      { fields: ['Id', 'VendorRef.name'] }
+    );
+    expect(shaped).toEqual([{ Id: '1' }, { Id: '2', 'VendorRef.name': 'Acme' }]);
+    expect(shaped[0]).not.toHaveProperty(['VendorRef.name']);
   });
 });
