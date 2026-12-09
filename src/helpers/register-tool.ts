@@ -7,6 +7,7 @@ import {
   nestedUnsupportedWarning,
   unsupportedParamsWarning,
 } from "./unsupported-params.js";
+import { injectQboLinkIntoContent } from "./qbo-entity-link.js";
 
 export { unsupportedParamsWarning };
 
@@ -141,6 +142,8 @@ export function RegisterTool<T extends z.ZodType<any, any>>(
   const known = knownParamKeys(toolDefinition.schema);
   const paramsSchema = permissiveParamsSchema(deepPermissiveSchema(toolDefinition.schema));
   const baseHandler = toolDefinition.handler as unknown as (...a: any[]) => Promise<any>;
+  const category = getCrudCategory(toolDefinition.name);
+  const addsQboLink = category === CRUD_CATEGORY.WRITE || category === CRUD_CATEGORY.UPDATE;
 
   const handler = (async (...a: any[]) => {
     let callArgs = a;
@@ -166,6 +169,18 @@ export function RegisterTool<T extends z.ZodType<any, any>>(
     const result = await baseHandler(...callArgs);
 
     try {
+      // create_/update_ transaction tools get a qbo_link deep link in their JSON
+      // response, prefixed with the company name: txnId resolves against the
+      // company ACTIVE in the user's browser, so the user must be able to check
+      // the header before acting. Best-effort; never fails the call.
+      if (addsQboLink && result && Array.isArray(result.content)) {
+        await injectQboLinkIntoContent(toolDefinition.name, result.content);
+      }
+    } catch {
+      /* link injection is best-effort - never fail the tool call */
+    }
+
+    try {
       // Checked before the unsupported-parameter warning is prepended, so the
       // handler's own first item decides. An explicit isError is left alone.
       if (result && typeof result === "object" && result.isError === undefined && isErrorContent(result.content)) {
@@ -187,4 +202,17 @@ export function RegisterTool<T extends z.ZodType<any, any>>(
   }) as typeof toolDefinition.handler;
 
   server.tool(toolDefinition.name, toolDefinition.description, { params: paramsSchema }, handler);
+
+  // Legacy hyphenated names (create-bill, update-vendor, ...) also get an
+  // underscore alias (create_bill, ...) for consistency with the rest of the
+  // surface. The hyphen name stays registered for backward compatibility.
+  if (toolDefinition.name.includes("-")) {
+    const alias = toolDefinition.name.replace(/-/g, "_");
+    server.tool(
+      alias,
+      `${toolDefinition.description} (Alias of ${toolDefinition.name}.)`,
+      { params: paramsSchema },
+      handler
+    );
+  }
 }

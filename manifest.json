@@ -280,6 +280,10 @@
       "description": "Get an employee by Id from QuickBooks Online."
     },
     {
+      "name": "get_entity_attachments",
+      "description": "List the attachments of a specific QuickBooks transaction/entity (bill, purchase, invoice, ...). Scans attachables newest-first and filters by AttachableRef server-side. Response includes 'complete': false when the scan cap was reached before exhausting the file — raise max_scan to search deeper."
+    },
+    {
       "name": "get_estimate",
       "description": "Get an estimate by Id from QuickBooks Online."
     },
@@ -348,6 +352,10 @@
       "description": "Get a time activity by ID from QuickBooks Online."
     },
     {
+      "name": "get_transaction_link",
+      "description": "Get the QuickBooks Online web deep link for a transaction so it can be opened (and, if mis-created, deleted/voided manually) in the browser. IMPORTANT: the link's txnId resolves against whichever company is ACTIVE in the browser session, not necessarily this server's company — the link is prefixed with this server's company name; confirm the QBO page header matches it before acting. Deleting/voiding is deliberately NOT possible through this API."
+    },
+    {
       "name": "get_transfer",
       "description": "Get a transfer by ID from QuickBooks Online."
     },
@@ -389,7 +397,7 @@
     },
     {
       "name": "search_attachables",
-      "description": "Search for attachables in QuickBooks Online with optional filters."
+      "description": "Search for attachables in QuickBooks Online. Returns newest-first by default (orderby MetaData.CreateTime DESC). Supports pagination (limit/offset) and created-date range filters. To find the attachments of a specific transaction, prefer get_entity_attachments."
     },
     {
       "name": "search_bill_payments",
