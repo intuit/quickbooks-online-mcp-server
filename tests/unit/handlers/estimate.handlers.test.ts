@@ -79,6 +79,81 @@ describe('Create Estimate Handler', () => {
     expect(payload.Line[1].SalesItemLineDetail.ServiceDate).toBe('2026-06-18');
   });
 
+  it('passes per-line ClassRef to QuickBooks when class_ref is given', async () => {
+    mockQuickBooksInstance.createEstimate.mockImplementation((_p: any, cb: any) =>
+      cb(null, {
+        Id: '905',
+        Line: [
+          { DetailType: 'SalesItemLineDetail', SalesItemLineDetail: { ClassRef: { value: '682828' } } },
+          { DetailType: 'SalesItemLineDetail', SalesItemLineDetail: {} },
+        ],
+      })
+    );
+
+    const result = await createQuickbooksEstimate({
+      customer_ref: '77',
+      line_items: [
+        { item_ref: '74', qty: 1, unit_price: 100, class_ref: '682828' },
+        { item_ref: '74', qty: 1, unit_price: 50 },
+      ],
+    });
+
+    expect(result.isError).toBe(false);
+    expect((result.result as any)._warning).toBeUndefined();
+    const payload = mockQuickBooksInstance.createEstimate.mock.calls[0][0] as any;
+    expect(payload.Line[0].SalesItemLineDetail.ClassRef).toEqual({ value: '682828' });
+    expect(payload.Line[1].SalesItemLineDetail.ClassRef).toBeUndefined();
+    expect(mockQuickBooksInstance.getPreferences).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-numeric class_ref before calling QuickBooks', async () => {
+    const result = await createQuickbooksEstimate({
+      customer_ref: '77',
+      line_items: [{ item_ref: '74', qty: 1, unit_price: 1, class_ref: 'Restoration' }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.error).toContain('search_classes');
+    expect(mockQuickBooksInstance.createEstimate).not.toHaveBeenCalled();
+  });
+
+  it('attaches _warning when QuickBooks saves without applying class_ref', async () => {
+    mockQuickBooksInstance.getPreferences.mockImplementation((cb: any) =>
+      cb(null, { AccountingInfoPrefs: { ClassTrackingPerTxn: false, ClassTrackingPerTxnLine: false } })
+    );
+    mockQuickBooksInstance.createEstimate.mockImplementation((_p: any, cb: any) =>
+      cb(null, { Id: '906', Line: [{ DetailType: 'SalesItemLineDetail', SalesItemLineDetail: { ItemRef: { value: '74' } } }] })
+    );
+
+    const result = await createQuickbooksEstimate({
+      customer_ref: '77',
+      line_items: [{ item_ref: '74', qty: 1, unit_price: 1, class_ref: '682828' }],
+    });
+
+    expect(result.isError).toBe(false);
+    expect((result.result as any)._warning).toContain('did not apply class_ref on line(s) 1');
+    expect((result.result as any)._warning).toContain('read or update that record (Id 906) instead.');
+    expect(mockQuickBooksInstance.getPreferences).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds the class tracking hint to the error when a create with class_ref fails', async () => {
+    mockQuickBooksInstance.getPreferences.mockImplementation((cb: any) =>
+      cb(null, { AccountingInfoPrefs: { ClassTrackingPerTxn: true, ClassTrackingPerTxnLine: false } })
+    );
+    mockQuickBooksInstance.createEstimate.mockImplementation((_p: any, cb: any) =>
+      cb(new Error('Request failed with status code 400'), null)
+    );
+
+    const result = await createQuickbooksEstimate({
+      customer_ref: '77',
+      line_items: [{ item_ref: '74', qty: 1, unit_price: 1, class_ref: '999999' }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.error).toContain('Request failed with status code 400');
+    expect(result.error).toContain('one class per transaction, not per line');
+  });
+
   it('surfaces an auth/getInstance rejection via the outer catch', async () => {
     (mockQuickbooksClientClass.getInstance as any).mockRejectedValue(new Error('Auth failed'));
 

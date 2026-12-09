@@ -1,6 +1,11 @@
 import { QuickbooksClient } from "../clients/quickbooks-client.js";
 import { ToolResponse } from "../types/tool-response.js";
 import { formatError } from "../helpers/format-error.js";
+import {
+  applySalesCreateClassRefWarning,
+  formatSalesCreateError,
+  validateLineClassRefs,
+} from "../helpers/sales-line-class-ref.js";
 
 export interface CreateEstimateInput {
   customer_ref: string; // customer id
@@ -10,6 +15,7 @@ export interface CreateEstimateInput {
     unit_price: number;
     description?: string;
     tax_code_ref?: string; // TaxCode id (non-US) or TAX/NON (US)
+    class_ref?: string; // Class id for per-line class tracking
     service_date?: string; // YYYY-MM-DD, per-line ServiceDate
   }>;
   doc_number?: string;
@@ -64,6 +70,11 @@ function normalizeEstimateFields(obj: Record<string, any>): Record<string, any> 
 
 export async function createQuickbooksEstimate(data: CreateEstimateInput): Promise<ToolResponse<any>> {
   try {
+    const classRefError = validateLineClassRefs(data.line_items);
+    if (classRefError) {
+      return { result: null, isError: true, error: classRefError };
+    }
+
     const quickbooks = await QuickbooksClient.getInstance();
 
     const estimatePayload: any = {
@@ -79,6 +90,7 @@ export async function createQuickbooksEstimate(data: CreateEstimateInput): Promi
           Qty: l.qty,
           UnitPrice: l.unit_price,
           TaxCodeRef: l.tax_code_ref ? { value: l.tax_code_ref } : undefined,
+          ClassRef: l.class_ref ? { value: l.class_ref } : undefined,
           ServiceDate: l.service_date || undefined,
         },
       })),
@@ -99,11 +111,19 @@ export async function createQuickbooksEstimate(data: CreateEstimateInput): Promi
     const normalizedPayload = normalizeEstimateFields(estimatePayload);
 
     return new Promise((resolve) => {
-      (quickbooks as any).createEstimate(normalizedPayload, (err: any, created: any) => {
+      (quickbooks as any).createEstimate(normalizedPayload, async (err: any, created: any) => {
         if (err) {
-          resolve({ result: null, isError: true, error: formatError(err) });
+          resolve({
+            result: null,
+            isError: true,
+            error: await formatSalesCreateError(quickbooks, err, data.line_items),
+          });
         } else {
-          resolve({ result: created, isError: false, error: null });
+          resolve({
+            result: await applySalesCreateClassRefWarning(quickbooks, data.line_items, created),
+            isError: false,
+            error: null,
+          });
         }
       });
     });
