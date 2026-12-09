@@ -73,7 +73,7 @@
     },
     {
       "name": "create_estimate",
-      "description": "Creates an estimate in QuickBooks Online. Accepts a raw QBO Estimate object; per-line tax codes go in Line[].SalesItemLineDetail.TaxCodeRef ({ value: <TaxCode Id> } for non-US companies, 'TAX'/'NON' for US), and per-line classes in Line[].SalesItemLineDetail.ClassRef ({ value: <Class Id> })."
+      "description": "Creates an estimate in QuickBooks Online."
     },
     {
       "name": "create_invoice",
