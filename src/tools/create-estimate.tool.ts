@@ -39,7 +39,7 @@ const toolSchema = z.object({
   expiration_date: z
     .string()
     .optional()
-    .describe("Estimate expiration date (YYYY-MM-DD). Used for prepaid banks (e.g. +18 months)"),
+    .describe("Estimate expiration date (YYYY-MM-DD). The date after which the estimate is no longer valid"),
   txn_status: z
     .enum(["Pending", "Accepted", "Closed", "Rejected"])
     .optional()
