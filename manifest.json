@@ -97,7 +97,7 @@
     },
     {
       "name": "create_purchase",
-      "description": "Creates a purchase in QuickBooks Online."
+      "description": "Creates a purchase (expense, check or credit card charge) in QuickBooks Online. For companies on the global tax model (CA/UK/AU), set line-level TaxCodeRef and a top-level GlobalTaxCalculation (TaxExcluded adds tax on top of line amounts; TaxInclusive extracts it from them). An explicit TxnTaxDetail with PercentBased:false TaxLine entries overrides QBO's computed tax for exact per-document amounts."
     },
     {
       "name": "create_purchase_order",
@@ -565,7 +565,7 @@
     },
     {
       "name": "update_payment",
-      "description": "Updates an existing payment in QuickBooks Online. Changes only the fields you send; other fields are kept."
+      "description": "Updates an existing payment in QuickBooks Online. Changes only the fields you send; other fields are kept. `line` applies the payment to transactions (e.g. settles an unapplied payment against an invoice), mirroring create_payment. It REPLACES the payment's existing applications rather than adding to them: to keep them, read them with get_payment and send them back with the new one. Omit `line` to leave the applications untouched."
     },
     {
       "name": "update_payment_method",
