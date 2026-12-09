@@ -216,6 +216,10 @@
       "description": "Marks the vendor inactive (can be undone in QuickBooks)."
     },
     {
+      "name": "download_attachment",
+      "description": "Download the actual FILE attached to a QuickBooks transaction (the vendor invoice on a bill, a receipt on an expense, and so on) and save it to disk, returning the path so it can be opened or read. Use search_attachables to find the attachable_id first. Files are written to the OS temp directory by default, or to QBO_ATTACHMENT_OUTPUT_DIR when that is set; output_path, if given, is resolved inside that directory. Pass inline:true instead to get the bytes back as base64 — only sensible for small files. This is the read counterpart to create_attachable."
+    },
+    {
       "name": "get_account",
       "description": "Get a single account by ID from QuickBooks Online."
     },
