@@ -5,9 +5,10 @@ import { formatError } from "../helpers/format-error.js";
 /**
  * Create a vendor in QuickBooks Online
  */
-export async function createQuickbooksVendor(vendor: any): Promise<ToolResponse<any>> {
+export async function createQuickbooksVendor(vendor: any, currencyRef?: string): Promise<ToolResponse<any>> {
   try {
     const quickbooks = await QuickbooksClient.getInstance();
+    if (currencyRef) vendor = { ...vendor, CurrencyRef: { value: currencyRef } };
 
     return new Promise((resolve) => {
       quickbooks.createVendor(vendor, (err: any, createdVendor: any) => {
