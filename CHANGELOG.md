@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `create-vendor` accepts `currency_ref`, sent as `CurrencyRef`, so a vendor can be created in a foreign currency.
 - `src/helpers/sparse-patch.ts`, `confirm-flow.ts`, `confirmation-code.ts`, `inactivate.ts` and unit tests covering every patched tool.
 
 ## [0.0.1] - 2024-01-13
