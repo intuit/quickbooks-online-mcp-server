@@ -60,4 +60,19 @@ describe('updateQuickbooksAccount clearing fields', () => {
     expect(captured.AcctNum).toBe(6200);
     expect(captured.Id).toBe('60');
   });
+
+  it('cannot clear sparse or void with null, so the update stays full', async () => {
+    let captured: any;
+    mockQuickBooksInstance.getAccount.mockImplementation((_id: any, cb: any) => cb(null, { ...existing }));
+    mockQuickBooksInstance.updateAccount.mockImplementation((payload: any, cb: any) => {
+      captured = payload;
+      cb(null, payload);
+    });
+
+    await updateQuickbooksAccount({ account_id: '60', patch: { sparse: null, void: null, AcctNum: null } });
+
+    expect(captured.sparse).toBe(false);
+    expect('void' in captured).toBe(false);
+    expect('AcctNum' in captured).toBe(false);
+  });
 });
