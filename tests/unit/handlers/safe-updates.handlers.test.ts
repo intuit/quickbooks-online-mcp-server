@@ -124,10 +124,16 @@ describe.each(cases)('sparse update: $label', ({ label, idKey, get, update, hand
     expect(result.error).toContain('Stale object');
   });
 
-  it('tool schema takes {id, patch} and rejects an empty id', () => {
+  it('tool schema takes {id, patch} and rejects an empty id', async () => {
     expect(tool.schema.safeParse({ [idKey]: '9', patch: { PrivateNote: 'x' } }).success).toBe(true);
     expect(tool.schema.safeParse({ [idKey]: '', patch: {} }).success).toBe(false);
-    expect(tool.schema.safeParse({ [idKey]: '9' }).success).toBe(false);
+    if (['invoice', 'estimate'].includes(label)) {
+      expect(tool.schema.safeParse({ [idKey]: '9', line_items: [{ id: '1', qty: 2 }] }).success).toBe(true);
+      const missingFields = await handler({ [idKey]: '9' });
+      expect(missingFields.isError).toBe(true);
+    } else {
+      expect(tool.schema.safeParse({ [idKey]: '9' }).success).toBe(false);
+    }
     expect(tool.description).toContain('Changes only the fields you send in `patch`');
     expect(tool.description).toContain('Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object');
     // Only entities that carry a Line array warn that it replaces all lines.

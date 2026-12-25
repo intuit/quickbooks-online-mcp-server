@@ -64,4 +64,182 @@ describe('updateQuickbooksEstimate (sparse)', () => {
     expect(result.isError).toBe(true);
     expect(result.error).toContain('Stale object');
   });
+
+  it('merges structured line_items without requiring patch and preserves omitted refs', async () => {
+    const existing = {
+      Id: '42',
+      SyncToken: '3',
+      Line: [
+        {
+          Id: '1',
+          Amount: 300,
+          DetailType: 'SalesItemLineDetail',
+          SalesItemLineDetail: {
+            ItemRef: { value: '5' },
+            Qty: 3,
+            UnitPrice: 100,
+            ClassRef: { value: '300' },
+            TaxCodeRef: { value: 'TAX' },
+          },
+        },
+        {
+          Amount: 300,
+          DetailType: 'SubTotalLineDetail',
+          SubTotalLineDetail: {},
+        },
+      ],
+    };
+    mockQuickBooksInstance.getEstimate.mockImplementation((_id: any, cb: any) => cb(null, existing));
+    let sentPayload: any;
+    mockQuickBooksInstance.updateEstimate.mockImplementation((payload: any, cb: any) => {
+      sentPayload = payload;
+      cb(null, { ...payload, SyncToken: '4' });
+    });
+
+    const result = await updateQuickbooksEstimate({
+      estimate_id: '42',
+      line_items: [{ id: '1', class_ref: '400' }],
+      global_tax_calculation: 'TaxInclusive',
+    });
+
+    expect(result.isError).toBe(false);
+    expect(sentPayload.sparse).toBe(true);
+    expect(sentPayload.GlobalTaxCalculation).toBe('TaxInclusive');
+    expect(sentPayload.Line).toHaveLength(1);
+    expect(sentPayload.Line[0].Amount).toBe(300);
+    expect(sentPayload.Line[0].SalesItemLineDetail.ItemRef).toEqual({ value: '5' });
+    expect(sentPayload.Line[0].SalesItemLineDetail.ClassRef).toEqual({ value: '400' });
+    expect(sentPayload.Line[0].SalesItemLineDetail.TaxCodeRef).toEqual({ value: 'TAX' });
+  });
+
+  it('merges raw patch.Line, validates errors, and enriches API errors with class_ref', async () => {
+    const existing = {
+      Id: '42',
+      SyncToken: '3',
+      Line: [
+        {
+          Id: '1',
+          Amount: 300,
+          DetailType: 'SalesItemLineDetail',
+          SalesItemLineDetail: {
+            ItemRef: { value: '5' },
+            Qty: 3,
+            UnitPrice: 100,
+            ClassRef: { value: '300' },
+          },
+        },
+      ],
+    };
+
+    const missingInputs = await updateQuickbooksEstimate({ estimate_id: '42' });
+    expect(missingInputs.isError).toBe(true);
+    expect(mockQuickBooksInstance.getEstimate).not.toHaveBeenCalled();
+
+    mockQuickBooksInstance.getEstimate.mockImplementation((_id: any, cb: any) => cb(null, existing));
+    let sentPayload: any;
+    mockQuickBooksInstance.updateEstimate.mockImplementation((payload: any, cb: any) => {
+      sentPayload = payload;
+      cb(null, { ...payload, SyncToken: '4' });
+    });
+
+    const rawRes = await updateQuickbooksEstimate({
+      estimate_id: '42',
+      patch: { Line: [{ Id: '1', SalesItemLineDetail: { Qty: 4 } }] },
+    });
+    expect(rawRes.isError).toBe(false);
+    expect(sentPayload.Line[0].Amount).toBe(400);
+    expect(sentPayload.Line[0].SalesItemLineDetail.ClassRef).toEqual({ value: '300' });
+
+    const mergeErr = await updateQuickbooksEstimate({
+      estimate_id: '42',
+      line_items: [{ id: '999' }],
+    });
+    expect(mergeErr.isError).toBe(true);
+
+    mockQuickBooksInstance.getPreferences.mockImplementation((cb: any) =>
+      cb(null, { AccountingInfoPrefs: { ClassTrackingPerTxn: false, ClassTrackingPerTxnLine: false } })
+    );
+    mockQuickBooksInstance.updateEstimate.mockImplementation((_payload: any, cb: any) =>
+      cb(new Error('Estimate write failed'), null)
+    );
+    const writeErr = await updateQuickbooksEstimate({
+      estimate_id: '42',
+      line_items: [{ id: '1', class_ref: '400' }],
+    });
+    expect(writeErr.isError).toBe(true);
+    expect(writeErr.error).toContain('Class tracking appears to be off');
+  });
+
+  it('verifies dropped ClassRef/TaxCodeRef end-to-end and allows intentional raw patch.Line ClassRef clearing', async () => {
+    const existing = {
+      Id: '42',
+      SyncToken: '3',
+      Line: [
+        {
+          Id: '1',
+          Amount: 300,
+          DetailType: 'SalesItemLineDetail',
+          SalesItemLineDetail: {
+            ItemRef: { value: '5' },
+            Qty: 3,
+            UnitPrice: 100,
+            ClassRef: { value: '300' },
+            TaxCodeRef: { value: 'TAX' },
+          },
+        },
+      ],
+    };
+    mockQuickBooksInstance.getEstimate.mockImplementation((_id: any, cb: any) => cb(null, existing));
+    mockQuickBooksInstance.updateEstimate.mockImplementation((_payload: any, cb: any) =>
+      cb(null, {
+        Id: '42',
+        SyncToken: '4',
+        Line: [
+          {
+            Id: '1',
+            Amount: 400,
+            DetailType: 'SalesItemLineDetail',
+            SalesItemLineDetail: { ItemRef: { value: '5' }, Qty: 4, UnitPrice: 100, TaxCodeRef: { value: 'TAX' } },
+          },
+        ],
+      })
+    );
+
+    const droppedClass = await updateQuickbooksEstimate({
+      estimate_id: '42',
+      patch: { Line: [{ Id: '1', SalesItemLineDetail: { Qty: 4 } }] },
+    });
+    expect(droppedClass.isError).toBe(true);
+    expect(droppedClass.error).toContain('ClassRef');
+
+    const intentionalClear = await updateQuickbooksEstimate({
+      estimate_id: '42',
+      patch: { Line: [{ Id: '1', SalesItemLineDetail: { Qty: 4, ClassRef: null } }] },
+    });
+    expect(intentionalClear.isError).toBe(false);
+
+    mockQuickBooksInstance.getPreferences.mockImplementation((cb: any) =>
+      cb(null, { TaxPrefs: { PartnerTaxEnabled: true } })
+    );
+    mockQuickBooksInstance.updateEstimate.mockImplementation((_payload: any, cb: any) =>
+      cb(null, {
+        Id: '42',
+        SyncToken: '4',
+        Line: [
+          {
+            Id: '1',
+            Amount: 300,
+            DetailType: 'SalesItemLineDetail',
+            SalesItemLineDetail: { ItemRef: { value: '5' }, Qty: 3, UnitPrice: 100, ClassRef: { value: '300' } },
+          },
+        ],
+      })
+    );
+    const astWarn = await updateQuickbooksEstimate({
+      estimate_id: '42',
+      line_items: [{ id: '1', description: 'AST warning check' }],
+    });
+    expect(astWarn.isError).toBe(false);
+    expect(astWarn.result._warning).toContain('Automated Sales Tax');
+  });
 });

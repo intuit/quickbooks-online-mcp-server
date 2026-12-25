@@ -1,17 +1,34 @@
 import { updateQuickbooksCreditMemo } from "../handlers/update-quickbooks-credit-memo.handler.js";
+import {
+  salesGlobalTaxCalculationSchema,
+  salesUpdateLineItemSchema,
+} from "../helpers/sales-line-update.js";
 import { ToolDefinition } from "../types/tool-definition.js";
 import { z } from "zod";
 
 const toolName = "update_credit_memo";
 const toolDescription =
-  "Updates an existing credit memo in QuickBooks Online. Changes only the fields you send; other fields are kept.";
+  "Updates an existing credit memo in QuickBooks Online. Changes only the fields you send; other fields are kept. " +
+  "Providing `line_items` replaces the line list: include every line to keep (pass each existing line's `id` to preserve its omitted sub-fields such as ClassRef, TaxCodeRef, ItemRef, and UnitPrice; omit `id` to add a new line).";
 
 const toolSchema = z.object({
   id: z.string().min(1).describe("Credit Memo ID"),
-  sync_token: z.string().min(1).describe("Sync token for optimistic locking"),
+  sync_token: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Sync token for optimistic locking (fetched automatically if omitted)"),
   customer_ref: z.string().optional().describe("Customer ID"),
   private_note: z.string().optional().describe("Private note"),
   doc_number: z.string().optional().describe("Document number"),
+  line_items: z
+    .array(salesUpdateLineItemSchema)
+    .min(1)
+    .optional()
+    .describe(
+      "Full replacement list of line items. Include each existing line's `id` to keep or modify it while preserving omitted sub-fields; omit `id` to add a new line."
+    ),
+  global_tax_calculation: salesGlobalTaxCalculationSchema.optional(),
 });
 
 const toolHandler = async ({ params }: any) => {
