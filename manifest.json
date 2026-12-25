@@ -529,7 +529,7 @@
     },
     {
       "name": "update_credit_memo",
-      "description": "Updates an existing credit memo in QuickBooks Online. Changes only the fields you send; other fields are kept."
+      "description": "Updates an existing credit memo in QuickBooks Online. Changes only the fields you send; other fields are kept. Providing `line_items` replaces the line list: include every line to keep (pass each existing line's `id` to preserve its omitted sub-fields such as ClassRef, TaxCodeRef, ItemRef, and UnitPrice; omit `id` to add a new line)."
     },
     {
       "name": "update_customer",
@@ -549,11 +549,11 @@
     },
     {
       "name": "update_estimate",
-      "description": "Updates an existing estimate in QuickBooks Online by ID. Changes only the fields you send in `patch`; other fields are kept. A `Line` array replaces all lines. Include every line the estimate should keep. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
+      "description": "Updates an existing estimate in QuickBooks Online by ID. Changes only the fields you send in `patch` or `line_items`; other fields are kept. A `Line` array replaces all lines. Include every line to keep: pass `line_items` (with each existing line's `id` to preserve omitted sub-fields like ClassRef and TaxCodeRef, or omit `id` to add a new line) or raw `patch.Line`. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_invoice",
-      "description": "Updates an existing invoice in QuickBooks Online by ID. Changes only the fields you send in `patch`; other fields are kept. A `Line` array replaces all lines. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
+      "description": "Updates an existing invoice in QuickBooks Online by ID. Changes only the fields you send in `patch` or `line_items`; other fields are kept. A `Line` array replaces all lines. Include every line to keep: pass `line_items` (with each existing line's `id` to preserve omitted sub-fields like ClassRef and TaxCodeRef, or omit `id` to add a new line) or raw `patch.Line`. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields."
     },
     {
       "name": "update_item",
@@ -581,11 +581,11 @@
     },
     {
       "name": "update_refund_receipt",
-      "description": "Updates an existing refund receipt in QuickBooks Online. Changes only the fields you send; other fields are kept."
+      "description": "Updates an existing refund receipt in QuickBooks Online. Changes only the fields you send; other fields are kept. Providing `line_items` replaces the line list: include every line to keep (pass each existing line's `id` to preserve its omitted sub-fields such as ClassRef, TaxCodeRef, ItemRef, and UnitPrice; omit `id` to add a new line)."
     },
     {
       "name": "update_sales_receipt",
-      "description": "Updates an existing sales receipt in QuickBooks Online. Changes only the fields you send; other fields are kept."
+      "description": "Updates an existing sales receipt in QuickBooks Online. Changes only the fields you send; other fields are kept. Providing `line_items` replaces the line list: include every line to keep (pass each existing line's `id` to preserve its omitted sub-fields such as ClassRef, TaxCodeRef, ItemRef, and UnitPrice; omit `id` to add a new line)."
     },
     {
       "name": "update_term",

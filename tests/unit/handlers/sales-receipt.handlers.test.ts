@@ -212,6 +212,169 @@ describe('SalesReceipt Handlers', () => {
       expect(result.isError).toBe(true);
       expect(result.error).toContain('Auth failed');
     });
+
+    it('should update line_items via read-merge-write, preserving omitted ClassRef/TaxCodeRef and recomputing Amount', async () => {
+      const currentReceipt = {
+        Id: '123',
+        SyncToken: '4',
+        CustomerRef: { value: 'cust-1' },
+        Line: [
+          {
+            Id: '1',
+            Amount: 200,
+            DetailType: 'SalesItemLineDetail',
+            SalesItemLineDetail: {
+              ItemRef: { value: '11' },
+              Qty: 2,
+              UnitPrice: 100,
+              ClassRef: { value: '555' },
+              TaxCodeRef: { value: 'NON' },
+            },
+          },
+        ],
+      };
+      mockQuickBooksInstance.getSalesReceipt.mockImplementation((_id: any, cb: any) => cb(null, currentReceipt));
+      let sentPayload: any;
+      mockQuickBooksInstance.updateSalesReceipt.mockImplementation((payload: any, cb: any) => {
+        sentPayload = payload;
+        cb(null, { ...payload, SyncToken: '5' });
+      });
+
+      const result = await updateQuickbooksSalesReceipt({
+        id: '123',
+        line_items: [
+          { id: '1', qty: 4 },
+          { item_ref: '12', qty: 1, unit_price: 25, class_ref: '777' },
+        ],
+        global_tax_calculation: 'TaxInclusive',
+      });
+
+      expect(result.isError).toBe(false);
+      expect(sentPayload.sparse).toBe(true);
+      expect(sentPayload.SyncToken).toBe('4');
+      expect(sentPayload.GlobalTaxCalculation).toBe('TaxInclusive');
+      expect(sentPayload.Line).toHaveLength(2);
+      expect(sentPayload.Line[0].Amount).toBe(400);
+      expect(sentPayload.Line[0].SalesItemLineDetail.ClassRef).toEqual({ value: '555' });
+      expect(sentPayload.Line[0].SalesItemLineDetail.TaxCodeRef).toEqual({ value: 'NON' });
+      expect(sentPayload.Line[1].Id).toBeUndefined();
+      expect(sentPayload.Line[1].Amount).toBe(25);
+      expect(sentPayload.Line[1].SalesItemLineDetail.ClassRef).toEqual({ value: '777' });
+    });
+
+    it('should validate class_ref, handle read/merge errors, and support header-only SyncToken fetch', async () => {
+      const badClass = await updateQuickbooksSalesReceipt({
+        id: '123',
+        line_items: [{ id: '1', class_ref: 'BadName' }],
+      });
+      expect(badClass.isError).toBe(true);
+      expect(mockQuickBooksInstance.getSalesReceipt).not.toHaveBeenCalled();
+
+      mockQuickBooksInstance.getSalesReceipt.mockImplementation((_id: any, cb: any) =>
+        cb(new Error('Receipt missing'), null)
+      );
+      const readErr = await updateQuickbooksSalesReceipt({ id: '123' });
+      expect(readErr.isError).toBe(true);
+      expect(readErr.error).toContain('Receipt missing');
+
+      mockQuickBooksInstance.getSalesReceipt.mockImplementation((_id: any, cb: any) =>
+        cb(null, { Id: '123', SyncToken: '8', Line: [] })
+      );
+      const mergeErr = await updateQuickbooksSalesReceipt({
+        id: '123',
+        line_items: [{ id: '999' }],
+      });
+      expect(mergeErr.isError).toBe(true);
+      expect(mockQuickBooksInstance.updateSalesReceipt).not.toHaveBeenCalled();
+
+      mockQuickBooksInstance.updateSalesReceipt.mockImplementation((payload: any, cb: any) => cb(null, payload));
+      const headerFetch = await updateQuickbooksSalesReceipt({ id: '123', private_note: 'fetched' });
+      expect(headerFetch.isError).toBe(false);
+      expect(headerFetch.result.SyncToken).toBe('8');
+
+      const emptyToken = await updateQuickbooksSalesReceipt({ id: '123', sync_token: '' });
+      expect(emptyToken.isError).toBe(false);
+      expect(emptyToken.result.SyncToken).toBe('8');
+
+      const zeroToken = await updateQuickbooksSalesReceipt({ id: '123', sync_token: '0' });
+      expect(zeroToken.isError).toBe(false);
+      expect(zeroToken.result.SyncToken).toBe('0');
+    });
+
+    it('should enrich API errors when line_items includes class_ref', async () => {
+      mockQuickBooksInstance.getSalesReceipt.mockImplementation((_id: any, cb: any) =>
+        cb(null, {
+          Id: '123',
+          SyncToken: '1',
+          Line: [
+            {
+              Id: '1',
+              Amount: 50,
+              DetailType: 'SalesItemLineDetail',
+              SalesItemLineDetail: { ItemRef: { value: '11' }, Qty: 1, UnitPrice: 50 },
+            },
+          ],
+        })
+      );
+      mockQuickBooksInstance.getPreferences.mockImplementation((cb: any) =>
+        cb(null, { AccountingInfoPrefs: { ClassTrackingPerTxn: true, ClassTrackingPerTxnLine: false } })
+      );
+      mockQuickBooksInstance.updateSalesReceipt.mockImplementation((_payload: any, cb: any) =>
+        cb(new Error('Update rejected'), null)
+      );
+
+      const res = await updateQuickbooksSalesReceipt({
+        id: '123',
+        sync_token: '1',
+        line_items: [{ id: '1', class_ref: '100' }],
+      });
+      expect(res.isError).toBe(true);
+      expect(res.error).toContain('one class per transaction');
+    });
+
+    it('should error on dropped TaxCodeRef when company is not on AST', async () => {
+      const currentReceipt = {
+        Id: '123',
+        SyncToken: '4',
+        Line: [
+          {
+            Id: '1',
+            Amount: 100,
+            DetailType: 'SalesItemLineDetail',
+            SalesItemLineDetail: {
+              ItemRef: { value: '11' },
+              Qty: 1,
+              UnitPrice: 100,
+              TaxCodeRef: { value: 'TAX' },
+            },
+          },
+        ],
+      };
+      mockQuickBooksInstance.getSalesReceipt.mockImplementation((_id: any, cb: any) => cb(null, currentReceipt));
+      mockQuickBooksInstance.getPreferences.mockImplementation((cb: any) => cb(null, { TaxPrefs: {} }));
+      mockQuickBooksInstance.updateSalesReceipt.mockImplementation((_payload: any, cb: any) =>
+        cb(null, {
+          Id: '123',
+          SyncToken: '5',
+          Line: [
+            {
+              Id: '1',
+              Amount: 100,
+              DetailType: 'SalesItemLineDetail',
+              SalesItemLineDetail: { ItemRef: { value: '11' }, Qty: 1, UnitPrice: 100 },
+            },
+          ],
+        })
+      );
+
+      const result = await updateQuickbooksSalesReceipt({
+        id: '123',
+        line_items: [{ id: '1', description: 'updated' }],
+      });
+
+      expect(result.isError).toBe(true);
+      expect(result.error).toContain('TaxCodeRef');
+    });
   });
 
 

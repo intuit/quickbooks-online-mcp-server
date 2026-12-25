@@ -1,14 +1,28 @@
 import { updateQuickbooksEstimate } from "../handlers/update-quickbooks-estimate.handler.js";
+import {
+  salesGlobalTaxCalculationSchema,
+  salesUpdateLineItemSchema,
+} from "../helpers/sales-line-update.js";
 import { ToolDefinition } from "../types/tool-definition.js";
 import { z } from "zod";
 
 const toolName = "update_estimate";
 const toolDescription =
-  "Updates an existing estimate in QuickBooks Online by ID. Changes only the fields you send in `patch`; other fields are kept. A `Line` array replaces all lines. Include every line the estimate should keep. Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields.";
+  "Updates an existing estimate in QuickBooks Online by ID. Changes only the fields you send in `patch` or `line_items`; other fields are kept. " +
+  "A `Line` array replaces all lines. Include every line to keep: pass `line_items` (with each existing line's `id` to preserve omitted sub-fields like ClassRef and TaxCodeRef, or omit `id` to add a new line) or raw `patch.Line`. " +
+  "Nested objects (e.g. BillAddr, ShipAddr, PrimaryEmailAddr) replace the whole object — send all of its sub-fields.";
 
 const toolSchema = z.object({
   estimate_id: z.string().min(1),
-  patch: z.record(z.any()),
+  patch: z.record(z.any()).optional().describe("Sparse update fields per QuickBooks Online spec"),
+  line_items: z
+    .array(salesUpdateLineItemSchema)
+    .min(1)
+    .optional()
+    .describe(
+      "Full replacement list of line items. Include each existing line's `id` to keep or modify it while preserving omitted sub-fields; omit `id` to add a new line. Cannot be combined with patch.Line."
+    ),
+  global_tax_calculation: salesGlobalTaxCalculationSchema.optional(),
 });
 
 const toolHandler = async ({ params }: any) => {

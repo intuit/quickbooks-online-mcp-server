@@ -205,6 +205,115 @@ describe('Refund, PurchaseOrder, VendorCredit Handlers', () => {
       expect(result.isError).toBe(true);
     });
 
+    it('should update refund receipt line_items via read-merge-write preserving omitted refs', async () => {
+      const currentRefund = {
+        Id: '1',
+        SyncToken: '3',
+        CustomerRef: { value: 'cust-1' },
+        Line: [
+          {
+            Id: '1',
+            Amount: 50,
+            DetailType: 'SalesItemLineDetail',
+            SalesItemLineDetail: {
+              ItemRef: { value: '9' },
+              Qty: 1,
+              UnitPrice: 50,
+              ClassRef: { value: '200' },
+              TaxCodeRef: { value: 'TAX' },
+            },
+          },
+        ],
+      };
+      mockQuickBooksInstance.getRefundReceipt.mockImplementation((_id: any, cb: any) => cb(null, currentRefund));
+      let sentPayload: any;
+      mockQuickBooksInstance.updateRefundReceipt.mockImplementation((payload: any, cb: any) => {
+        sentPayload = payload;
+        cb(null, { ...payload, SyncToken: '4' });
+      });
+
+      const result = await updateQuickbooksRefundReceipt({
+        id: '1',
+        line_items: [{ id: '1', unit_price: 75 }],
+        global_tax_calculation: 'NotApplicable',
+      });
+
+      expect(result.isError).toBe(false);
+      expect(sentPayload.sparse).toBe(true);
+      expect(sentPayload.SyncToken).toBe('3');
+      expect(sentPayload.GlobalTaxCalculation).toBe('NotApplicable');
+      expect(sentPayload.Line[0].Amount).toBe(75);
+      expect(sentPayload.Line[0].SalesItemLineDetail.ClassRef).toEqual({ value: '200' });
+      expect(sentPayload.Line[0].SalesItemLineDetail.TaxCodeRef).toEqual({ value: 'TAX' });
+    });
+
+    it('should handle refund receipt line_items validation, fetch errors, API errors with class_ref, and SyncToken fetch', async () => {
+      const badClass = await updateQuickbooksRefundReceipt({
+        id: '1',
+        line_items: [{ id: '1', class_ref: 'Sales' }],
+      });
+      expect(badClass.isError).toBe(true);
+      expect(mockQuickBooksInstance.getRefundReceipt).not.toHaveBeenCalled();
+
+      mockQuickBooksInstance.getRefundReceipt.mockImplementation((_id: any, cb: any) =>
+        cb(new Error('Refund not found'), null)
+      );
+      const readErr = await updateQuickbooksRefundReceipt({ id: '1' });
+      expect(readErr.isError).toBe(true);
+      expect(readErr.error).toContain('Refund not found');
+
+      mockQuickBooksInstance.getRefundReceipt.mockImplementation((_id: any, cb: any) =>
+        cb(null, { Id: '1', SyncToken: '6', Line: [] })
+      );
+      const mergeErr = await updateQuickbooksRefundReceipt({
+        id: '1',
+        line_items: [{ id: '42' }],
+      });
+      expect(mergeErr.isError).toBe(true);
+      expect(mockQuickBooksInstance.updateRefundReceipt).not.toHaveBeenCalled();
+
+      mockQuickBooksInstance.updateRefundReceipt.mockImplementation((payload: any, cb: any) => cb(null, payload));
+      const headerRes = await updateQuickbooksRefundReceipt({ id: '1', private_note: 'fetched token' });
+      expect(headerRes.isError).toBe(false);
+      expect(headerRes.result.SyncToken).toBe('6');
+
+      const emptyToken = await updateQuickbooksRefundReceipt({ id: '1', sync_token: '' });
+      expect(emptyToken.isError).toBe(false);
+      expect(emptyToken.result.SyncToken).toBe('6');
+
+      const zeroToken = await updateQuickbooksRefundReceipt({ id: '1', sync_token: '0' });
+      expect(zeroToken.isError).toBe(false);
+      expect(zeroToken.result.SyncToken).toBe('0');
+
+      mockQuickBooksInstance.getRefundReceipt.mockImplementation((_id: any, cb: any) =>
+        cb(null, {
+          Id: '1',
+          SyncToken: '6',
+          Line: [
+            {
+              Id: '1',
+              Amount: 25,
+              DetailType: 'SalesItemLineDetail',
+              SalesItemLineDetail: { ItemRef: { value: '9' }, Qty: 1, UnitPrice: 25 },
+            },
+          ],
+        })
+      );
+      mockQuickBooksInstance.getPreferences.mockImplementation((cb: any) =>
+        cb(null, { AccountingInfoPrefs: { ClassTrackingPerTxn: false, ClassTrackingPerTxnLine: false } })
+      );
+      mockQuickBooksInstance.updateRefundReceipt.mockImplementation((_payload: any, cb: any) =>
+        cb(new Error('Update failed'), null)
+      );
+      const writeErr = await updateQuickbooksRefundReceipt({
+        id: '1',
+        sync_token: '6',
+        line_items: [{ id: '1', class_ref: '100' }],
+      });
+      expect(writeErr.isError).toBe(true);
+      expect(writeErr.error).toContain('Class tracking appears to be off');
+    });
+
     it('should search refund receipts', async () => {
       mockQuickBooksInstance.findRefundReceipts.mockImplementation((criteria: any, cb: any) =>
         cb(null, { QueryResponse: { RefundReceipt: [{ Id: '1' }] } })
