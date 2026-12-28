@@ -65,4 +65,12 @@ describe.each(cases)('$tool.name criteria', ({ tool, finder, entity }) => {
 
     expect(result.content[0].text).toContain('boom');
   });
+
+  it('reports authentication errors', async () => {
+    (mockQuickbooksClientClass.getInstance as any).mockRejectedValue(new Error('Auth failed'));
+
+    const result = await tool.handler({ params: {} });
+
+    expect(result.content[0].text).toContain('Auth failed');
+  });
 });
