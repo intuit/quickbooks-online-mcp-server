@@ -1,4 +1,5 @@
 import { searchQuickbooksCustomers } from "../handlers/search-quickbooks-customers.handler.js";
+import { buildQuickbooksSearchCriteria, QuickbooksFilter } from "../helpers/build-quickbooks-search-criteria.js";
 import { ToolDefinition } from "../types/tool-definition.js";
 import { z } from "zod";
 
@@ -62,7 +63,7 @@ const toolHandler = async (args: any) => {
   if (Array.isArray(criteria) && criteria.length > 0) {
     const first = criteria[0] as any;
     if (typeof first === "object" && "field" in first) {
-      criteriaToSend = [...criteria, ...Object.entries(options).map(([key, value]) => ({ field: key, value }))];
+      criteriaToSend = buildQuickbooksSearchCriteria({ ...options, filters: criteria as QuickbooksFilter[] });
     } else {
       // original simple key/value list → map
       criteriaToSend = (criteria as Array<{ key: string; value: any }>).reduce<Record<string, any>>((acc, { key, value }) => {
