@@ -10,6 +10,8 @@ const { SearchBillsTool } = await import('../../../src/tools/search-bills.tool')
 const { SearchCustomersTool } = await import('../../../src/tools/search-customers.tool');
 const { SearchEstimatesTool } = await import('../../../src/tools/search-estimates.tool');
 const { SearchVendorsTool } = await import('../../../src/tools/search-vendors.tool');
+const { searchQuickbooksCustomers } = await import('../../../src/handlers/search-quickbooks-customers.handler');
+const { searchQuickbooksEstimates } = await import('../../../src/handlers/search-quickbooks-estimates.handler');
 
 const cases = [
   { tool: SearchBillsTool as any, finder: 'findBills', entity: 'Bill' },
@@ -58,6 +60,14 @@ describe.each(cases)('$tool.name criteria', ({ tool, finder, entity }) => {
     expect(find.mock.calls.map(([criteria]) => criteria)).toEqual([{ count: true }, {}]);
   });
 
+  it('reports zero results for an empty response', async () => {
+    respond({});
+
+    const result = await tool.handler({ params: {} });
+
+    expect(result.content[0].text).toMatch(/^Found 0 /);
+  });
+
   it('reports API errors', async () => {
     find.mockImplementation((_criteria: any, cb: any) => cb(new Error('boom'), null));
 
@@ -73,4 +83,17 @@ describe.each(cases)('$tool.name criteria', ({ tool, finder, entity }) => {
 
     expect(result.content[0].text).toContain('Auth failed');
   });
+});
+
+it.each([
+  { fn: searchQuickbooksCustomers, finder: 'findCustomers' },
+  { fn: searchQuickbooksEstimates, finder: 'findEstimates' },
+] as const)('$finder searches without criteria by default', async ({ fn, finder }) => {
+  resetAllMocks();
+  const find = mockQuickBooksInstance[finder] as jest.Mock;
+  find.mockImplementation((_criteria: any, cb: any) => cb(null, { QueryResponse: {} }));
+
+  await fn();
+
+  expect(find.mock.calls[0][0]).toEqual({});
 });
