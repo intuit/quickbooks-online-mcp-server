@@ -72,8 +72,13 @@ export async function runConfirmedAction(opts: ConfirmedActionOptions): Promise<
   }
 }
 
-const money = (n: number) =>
-  `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// TotalAmt is in the transaction's own currency, which need not be dollars.
+// Without a CurrencyRef the amount is shown bare rather than guessing one.
+const money = (n: number, currency?: string) =>
+  n.toLocaleString(
+    "en-US",
+    currency ? { style: "currency", currency } : { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+  );
 
 /**
  * Builds "<Entity> #<DocNumber or Id>, dated ..., total ..., <name>, <n> lines — will be <verb>".
@@ -83,7 +88,7 @@ const money = (n: number) =>
 export function summarizeRecord(label: string, record: any, verb: string): string {
   const parts = [`${label} #${record.DocNumber || record.Id}`];
   if (record.TxnDate) parts.push(`dated ${record.TxnDate}`);
-  if (typeof record.TotalAmt === "number") parts.push(`total ${money(record.TotalAmt)}`);
+  if (typeof record.TotalAmt === "number") parts.push(`total ${money(record.TotalAmt, record.CurrencyRef?.value)}`);
   const name = record.CustomerRef?.name ?? record.VendorRef?.name ?? record.EntityRef?.name ?? record.EmployeeRef?.name;
   if (name) parts.push(name);
   if (record.FileName) parts.push(`file ${record.FileName}`);
