@@ -22,11 +22,11 @@ const { _resetConfirmationState, issueConfirmationCode, CONFIRMATION_TTL_MS } = 
 const cases: Array<{ label: string; get: string; voidFn: string; handler: any; tool: any; entity: string; record: any }> = [
   {
     label: 'invoice', get: 'getInvoice', voidFn: 'voidInvoice', handler: deleteQuickbooksInvoice, tool: DeleteInvoiceTool, entity: 'invoice',
-    record: { Id: '9', SyncToken: '3', DocNumber: '1001', TxnDate: '2026-01-02', TotalAmt: 1250, CustomerRef: { name: 'Acme' }, Line: [{}, {}] },
+    record: { Id: '9', SyncToken: '3', DocNumber: '1001', TxnDate: '2026-01-02', TotalAmt: 1250, CurrencyRef: { value: 'USD' }, CustomerRef: { name: 'Acme' }, Line: [{}, {}] },
   },
   {
     label: 'payment', get: 'getPayment', voidFn: 'voidPayment', handler: deleteQuickbooksPayment, tool: DeletePaymentTool, entity: 'payment',
-    record: { Id: '9', SyncToken: '3', TxnDate: '2026-01-02', TotalAmt: 50, CustomerRef: { name: 'Acme' } },
+    record: { Id: '9', SyncToken: '3', TxnDate: '2026-01-02', TotalAmt: 50, CurrencyRef: { value: 'USD' }, CustomerRef: { name: 'Acme' } },
   },
 ];
 
@@ -38,7 +38,7 @@ const updateCases: Array<{ label: string; get: string; update: string; del: stri
 for (const u of updateCases) {
   cases.push({
     label: u.label, get: u.get, voidFn: u.update, handler: u.handler, tool: u.tool, entity: u.entity,
-    record: { Id: '9', SyncToken: '3', TxnDate: '2026-01-02', TotalAmt: 75, CustomerRef: { name: 'Acme' } },
+    record: { Id: '9', SyncToken: '3', TxnDate: '2026-01-02', TotalAmt: 75, CurrencyRef: { value: 'USD' }, CustomerRef: { name: 'Acme' } },
   });
 }
 
@@ -200,7 +200,15 @@ describe('runConfirmedAction / summarizeRecord', () => {
 
   it('summary omits missing parts and falls back to Id and Vendor/Entity names', () => {
     expect(summarizeRecord('Payment', { Id: '7' }, 'voided')).toBe('Payment #7 — will be voided');
-    expect(summarizeRecord('X', { Id: '7', DocNumber: 'D1', TotalAmt: 1234.5, VendorRef: { name: 'V' } }, 'voided')).toBe('X #D1, total $1,234.50, V — will be voided');
+    expect(summarizeRecord('X', { Id: '7', DocNumber: 'D1', TotalAmt: 1234.5, VendorRef: { name: 'V' } }, 'voided')).toBe('X #D1, total 1,234.50, V — will be voided');
     expect(summarizeRecord('X', { Id: '7', EntityRef: { name: 'E' }, TxnDate: '2026-02-03', Line: [] }, 'voided')).toBe('X #7, dated 2026-02-03, E, 0 lines — will be voided');
+  });
+
+  it('summary shows the total in the currency of the record', () => {
+    const total = (TotalAmt: number, value: string) =>
+      summarizeRecord('Payment', { Id: '7', TotalAmt, CurrencyRef: { value } }, 'voided');
+    expect(total(125, 'USD')).toBe('Payment #7, total $125.00 — will be voided');
+    expect(total(125, 'EUR')).toBe('Payment #7, total €125.00 — will be voided');
+    expect(total(12500, 'JPY')).toBe('Payment #7, total ¥12,500 — will be voided');
   });
 });
